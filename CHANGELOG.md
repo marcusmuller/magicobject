@@ -1,6 +1,6 @@
 # Changelog / Histórico
 
-## v0.1.7-beta — BETA 0.1
+## v0.1.7-beta
 
 Primeira beta pública para Windows x64, preparada a partir da Correção 07.
 

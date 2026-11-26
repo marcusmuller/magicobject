@@ -1,6 +1,6 @@
 # MagicObject Desktop
 
-**Prepare 3D models for architectural libraries. Free for Windows x64.**
+**Prepare 3D models for architectural libraries. Free for Windows x64.** Version **v0.1.7-beta**.
 
 [Português (Brasil)](README.md) · English · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Support the project](SUPPORT.md#english)
 
@@ -27,6 +27,12 @@ Open a model, compare the original and optimized meshes, and refine materials, m
 ![Automatic viewport orbit around the example model](docs/media/en/auto-orbit.gif)
 
 [Gallery and walkthroughs](docs/GUIDE.en.md) · [Full illustrated manual](docs/manual/README.md#english) · [Formats and requirements](docs/REQUIREMENTS.en.md) · [Building from source](docs/BUILD.md)
+
+## Updates
+
+At startup, MagicObject checks public GitHub releases. When it finds a newer version with a compatible installer, **Update available** appears in the footer. Open it to read the release notes and choose **Update**, **Skip this version**, or **Remind me later**.
+
+When you download a newer installer manually, it detects the installation registered in Windows and offers **Update** or **Cancel**. Run the installer for the same version to repair or remove the installation.
 
 ## SketchUp (experimental SKP import)
 

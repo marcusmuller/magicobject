@@ -52,6 +52,11 @@ constexpr const wchar_t* SdkReady[]{L"Instalação concluída. Importação de S
 constexpr const wchar_t* SdkFailed[]{L"SKP não configurado. Confira o ZIP e os avisos da Microsoft ou pule esta etapa.",L"SKP setup failed. Check the ZIP and Microsoft installer messages, or skip this step.",L"No se configuró SKP. Revisa el ZIP y los mensajes de Microsoft u omite este paso."};
 constexpr const wchar_t* SdkRestart[]{L"Reinicie o Windows. Depois abra Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Restart Windows, then open Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Reinicia Windows y abre Ferramentas\\SKP\\Configurar-SKP.cmd."};
 constexpr const wchar_t* Repair[]{L"Reparar",L"Repair",L"Reparar"};
+constexpr const wchar_t* Update[]{L"Atualizar",L"Update",L"Actualizar"};
+constexpr const wchar_t* UpdateFound[]{
+    L"Atualização disponível",L"Update available",L"Actualización disponible"};
+constexpr const wchar_t* Updated[]{
+    L"Atualização concluída.",L"Update complete.",L"Actualización completada."};
 constexpr const wchar_t* Maintenance[]{
     L"Instalação encontrada. Escolha Reparar ou Remover.",
     L"Existing installation found. Choose Repair or Remove.",
@@ -64,7 +69,8 @@ constexpr const wchar_t* RemovalPrompt[]{L"Remover o MagicObject deste computado
 HWND combo{},pathBox{},pathLabel{},browseButton{},installButton{},cancelButton{},languageLabel{},status{},progress{},desktopLink{},skpSetup{};
 HWND skpNote{},sdkTitle{},sdkInstructions{},sdkWebsite{},sdkZip{},removeButton{};
 HFONT uiFont{},titleFont{},smallFont{};
-bool busy=false,installed=false,uninstalling=false,repairing=false,skpPage=false;
+bool busy=false,installed=false,uninstalling=false,repairing=false,upgrading=false,skpPage=false;
+std::wstring existingVersion;
 fs::path destination;
 constexpr UINT InstallFinished=WM_APP+1;
 constexpr UINT SkpFinished=WM_APP+2;
@@ -434,28 +440,37 @@ void ApplyLanguage()
     SetWindowTextW(languageLabel,LanguageTitle[language]);
     SetWindowTextW(pathLabel,Target[language]);
     SetWindowTextW(browseButton,Browse[language]);
-    SetWindowTextW(installButton,uninstalling ? Remove[language] : repairing ? Repair[language] : Install[language]);
+    SetWindowTextW(installButton,uninstalling ? Remove[language] :
+        upgrading ? Update[language] : repairing ? Repair[language] : Install[language]);
     SetWindowTextW(cancelButton,Cancel[language]);
     SetWindowTextW(desktopLink,DesktopLink[language]);
     SetWindowTextW(skpSetup,ConfigureSkp[language]);
     SetWindowTextW(skpNote,SkpNote[language]);
-    SetWindowTextW(sdkTitle,SdkTitle[language]);
-    SetWindowTextW(sdkInstructions,SdkInstructions[language]);
+    SetWindowTextW(sdkTitle,upgrading ? UpdateFound[language] : SdkTitle[language]);
+    const auto versionChange=existingVersion+L"  →  "+desktop::Version;
+    SetWindowTextW(sdkInstructions,upgrading ? versionChange.c_str() : SdkInstructions[language]);
     SetWindowTextW(sdkWebsite,DownloadSdk[language]);
     SetWindowTextW(sdkZip,SelectSdk[language]);
     SetWindowTextW(removeButton,RemoveExisting[language]);
-    if (repairing && !uninstalling) SetWindowTextW(status,Maintenance[language]);
+    if (!uninstalling) SetWindowTextW(status,repairing && !upgrading ? Maintenance[language] : L"");
 }
 
 void ShowSetupPage(HWND window)
 {
     const bool form=!skpPage && !uninstalling;
-    for(auto control : {combo,pathBox,pathLabel,languageLabel,browseButton,desktopLink,skpSetup,skpNote})
-        ShowWindow(control,form && (control!=desktopLink || !repairing) ? SW_SHOW : SW_HIDE);
-    ShowWindow(skpNote,uninstalling ? SW_HIDE : SW_SHOW);
-    for(auto control : {sdkTitle,sdkInstructions,sdkWebsite,sdkZip})
+    for(auto control : {combo,languageLabel,browseButton,skpSetup})
+        ShowWindow(control,form && !upgrading ? SW_SHOW : SW_HIDE);
+    ShowWindow(skpNote,!uninstalling && !upgrading ? SW_SHOW : SW_HIDE);
+    for(auto control : {pathBox,pathLabel})
+        ShowWindow(control,form ? SW_SHOW : SW_HIDE);
+    ShowWindow(desktopLink,form && !repairing ? SW_SHOW : SW_HIDE);
+    for(auto control : {sdkTitle,sdkInstructions})
+        ShowWindow(control,skpPage || (upgrading && !uninstalling) ? SW_SHOW : SW_HIDE);
+    SetWindowPos(sdkInstructions,nullptr,0,0,550,upgrading ? 30 : 100,
+        SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+    for(auto control : {sdkWebsite,sdkZip})
         ShowWindow(control,skpPage ? SW_SHOW : SW_HIDE);
-    ShowWindow(removeButton,repairing && !installed && !uninstalling ? SW_SHOW : SW_HIDE);
+    ShowWindow(removeButton,repairing && !upgrading && !installed && !uninstalling ? SW_SHOW : SW_HIDE);
     ShowWindow(installButton,skpPage ? SW_HIDE : SW_SHOW);
     InvalidateRect(window,nullptr,TRUE);
 }
@@ -476,9 +491,19 @@ void ChooseDestination(HWND window,const fs::path& dir)
 {
     destination=dir;
     repairing=ManagedInstallation(dir);
+    upgrading=false;
+    existingVersion.clear();
     SetWindowTextW(pathBox,dir.c_str());
     SendMessageW(pathBox,EM_SETREADONLY,repairing,0);
     if (repairing) {
+        wchar_t registeredVersion[64]{};
+        DWORD bytes=sizeof(registeredVersion);
+        if (RegGetValueW(HKEY_CURRENT_USER,RegistrationKey(dir).c_str(),L"DisplayVersion",
+                RRF_RT_REG_SZ,nullptr,registeredVersion,&bytes)==ERROR_SUCCESS) {
+            existingVersion=registeredVersion;
+            const auto current=desktop::VersionOf(existingVersion);
+            upgrading=current && current<desktop::VersionOf(desktop::Version);
+        }
         std::ifstream config(dir/L"language.cfg");
         std::string tag;
         config>>tag;
@@ -604,8 +629,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
         installed=w!=0;
         SendMessageW(progress,PBM_SETMARQUEE,FALSE,0);
         ShowWindow(progress,SW_HIDE);
-        SetWindowTextW(status,uninstalling ? (installed ? Removed[language] : RemovalError[language]) :
-            (installed ? Done[language] : Failed[language]));
+        SetWindowTextW(status,installed ? L"" : uninstalling ? RemovalError[language] : Failed[language]);
         EnableWindow(installButton,TRUE);
         if(installed) {
             if (!uninstalling && l) {
@@ -615,7 +639,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
                 SetWindowTextW(cancelButton,SkipSdk[language]);
                 EnableWindow(cancelButton,TRUE);
                 SetFocus(sdkWebsite);
-            } else ShowInstalled(window,uninstalling ? Removed[language] : Done[language]);
+            } else ShowInstalled(window,uninstalling ? Removed[language] : upgrading ? Updated[language] : Done[language]);
         } else {
             for(auto control : {combo,pathBox,browseButton,cancelButton,skpSetup,removeButton}) EnableWindow(control,TRUE);
             EnableWindow(desktopLink,!repairing);
@@ -663,7 +687,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
                     PostMessageW(window,SkpFinished,result,0);
                 }).detach();
             } catch (...) { PostMessageW(window,SkpFinished,1,0); }
-        } else if (LOWORD(w)==109 && repairing && !busy && !installed) {
+        } else if (LOWORD(w)==109 && repairing && !upgrading && !busy && !installed) {
             uninstalling=true;
             ApplyLanguage();
             ShowSetupPage(window);
@@ -692,7 +716,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
                 repairing=managed;
             }
             const bool desktop=SendMessageW(desktopLink,BM_GETCHECK,0,0)==BST_CHECKED;
-            const bool configureSkp=!uninstalling && SendMessageW(skpSetup,BM_GETCHECK,0,0)==BST_CHECKED;
+            const bool configureSkp=!uninstalling && !upgrading && SendMessageW(skpSetup,BM_GETCHECK,0,0)==BST_CHECKED;
             busy=true;
             for(auto control : {combo,pathBox,browseButton,cancelButton,installButton,desktopLink,skpSetup,removeButton}) EnableWindow(control,FALSE);
             SetWindowTextW(status,uninstalling ? Remove[language] : Working[language]);

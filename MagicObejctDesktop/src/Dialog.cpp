@@ -1948,6 +1948,8 @@ class Window {
             MoveWindow(batch, cardLeft+42+buttonWidth, height/2 + 43, buttonWidth, 45, TRUE);
             if (openProject) MoveWindow(openProject,cardLeft+53+2*buttonWidth,height/2+43,buttonWidth,45,TRUE);
             MoveWindow(donate,width-cardLeft-24-DonateWidth,height/2-111,DonateWidth,34,TRUE);
+            MoveWindow(updateNotice,cardLeft,height-44,166,31,TRUE);
+            ShowWindow(updateNotice,availableUpdate ? SW_SHOWNA : SW_HIDE);
             MoveWindow(cancel, right - 96, height - 44, 96, 31, TRUE);
             MoveWindow(themeButton,right-34,12,34,34,TRUE);
             return;

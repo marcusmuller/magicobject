@@ -54,25 +54,14 @@ std::string Get(const wchar_t* host,const wchar_t* route,std::size_t limit,bool 
     }
 }
 
-auto VersionOf(const std::string& value) -> std::optional<std::array<int,3>>
-{
-    static const std::regex version(R"(^[vV]?(?:[bB][eE][tT][aA][ -]?)?(\d{1,5})[.,](\d{1,5})(?:\.(\d{1,5}))?(?:-beta(?:[.-](\d{1,5}))?)?$)");
-    std::smatch match;
-    if (!std::regex_match(value,match,version)) return {};
-    return std::array{std::stoi(match[1]),std::stoi(match[2]),match[3].matched ? std::stoi(match[3]) :
-        match[4].matched ? std::stoi(match[4]) : 0};
-}
-
 std::optional<ReleaseUpdate> ParseRelease(const rapidjson::Value& release)
 {
     if (!release.IsObject() || !release.HasMember("tag_name") || !release["tag_name"].IsString() ||
             !release.HasMember("assets") || !release["assets"].IsArray()) return {};
     if (release.HasMember("draft") && release["draft"].IsTrue()) return {};
-    const std::string tag=release["tag_name"].GetString();
-    const auto current=VersionOf(Utf8(desktop::Version)).value();
-    auto installed=current;
-    installed[2]=desktop::BuildRevision;
-    const auto version=VersionOf(tag);
+    const auto tag=FromUtf8(release["tag_name"].GetString());
+    const auto installed=desktop::VersionOf(desktop::Version).value();
+    const auto version=desktop::VersionOf(tag);
     if (!version || *version<=installed) return {};
     for (const auto& a:release["assets"].GetArray()) {
         if (!a.IsObject()) continue;
@@ -87,7 +76,7 @@ std::optional<ReleaseUpdate> ParseRelease(const rapidjson::Value& release)
             name.compare(name.size()-suffix.size(),suffix.size(),suffix)!=0 ||
             url.rfind(AssetPrefix,0)!=0 || !std::regex_match(digest,std::regex("sha256:[0-9a-f]{64}")) ||
             !a.HasMember("size") || !a["size"].IsUint() || !a["size"].GetUint() || a["size"].GetUint()>MaxInstaller) continue;
-        return ReleaseUpdate{FromUtf8(tag),release.HasMember("body") && release["body"].IsString()
+        return ReleaseUpdate{tag,release.HasMember("body") && release["body"].IsString()
             ? FromUtf8(release["body"].GetString()) : L"",url,digest,a["size"].GetUint()};
     }
     return {};
@@ -113,7 +102,7 @@ std::optional<ReleaseUpdate> CheckForUpdate()
         std::optional<ReleaseUpdate> latest;
         for (const auto& record:json.GetArray())
             if (auto update=ParseRelease(record);update &&
-                (!latest || VersionOf(Utf8(update->tag))>VersionOf(Utf8(latest->tag))))
+                (!latest || desktop::VersionOf(update->tag)>desktop::VersionOf(latest->tag)))
                 latest=std::move(update);
         if (latest && (latest->tag==skipped || (latest->tag==deferred && until>static_cast<ULONGLONG>(now))))
             return {};
