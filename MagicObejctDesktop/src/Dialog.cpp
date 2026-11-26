@@ -1654,6 +1654,7 @@ class Window {
         themeButton=Control(L"BUTTON",desktop::Tr(L"Tema"),BS_OWNERDRAW,ThemeId,smallFont);
         Tip(themeButton,desktop::Tr(L"Tema"));
         cancel = Control(L"BUTTON", desktop::Tr(L"Fechar"), BS_OWNERDRAW, CancelId, bold);
+        updateNotice=Control(L"BUTTON",desktop::Tr(L"Atualização disponível"),BS_OWNERDRAW,UpdateNoticeId,smallFont);
         if (empty)
             return;
         combo = Control(L"BUTTON", L"", BS_OWNERDRAW, ComboId, normal);
@@ -1694,7 +1695,6 @@ class Window {
         removeReference = Control(L"BUTTON", desktop::Tr(L"Remover"), BS_OWNERDRAW, RemoveReferenceId, smallFont);
         captureReference=Control(L"BUTTON",desktop::Tr(L"Do modelo"),BS_OWNERDRAW,CaptureReferenceId,smallFont);
         protectExport=Control(L"BUTTON",desktop::Tr(L"Proteger exportação Archicad"),BS_AUTOCHECKBOX,ProtectExportId,smallFont);
-        updateNotice=Control(L"BUTTON",desktop::Tr(L"Atualização disponível"),BS_OWNERDRAW,UpdateNoticeId,smallFont);
         saveReference=Control(L"BUTTON",desktop::Tr(L"Salvar imagem"),BS_OWNERDRAW,SaveReferenceId,smallFont);
         Tip(saveReference,L"Salvar a foto de referência como PNG");
         if (!reference.png.empty()) SetWindowTextW(chooseReference,desktop::Tr(L"Trocar"));
