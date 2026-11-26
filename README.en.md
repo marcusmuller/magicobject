@@ -30,6 +30,10 @@ Open a model, compare the original and optimized meshes, and refine materials, m
 
 [Gallery and walkthroughs](docs/GUIDE.en.md) · [Full illustrated manual](docs/manual/README.md#english) · [Formats and requirements](docs/REQUIREMENTS.en.md) · [Building from source](docs/BUILD.md)
 
+## SketchUp (experimental SKP import)
+
+After installing MagicObject, open Ferramentas → SKP → Configurar-SKP.cmd or accept the prompt when opening an SKP with missing components. Setup requires the official Trimble ZIP and internet access and builds the reader locally. Allow about 2 GB or more if the C++ tools are missing. To skip this setup, export as DAE from SketchUp. [Setup guide](docs/GUIDE.en.md#open-skp-files-directly)
+
 ## Support MagicObject
 
 MagicObject is free and open source. Donations help cover maintenance time, compatibility testing with different architectural tools, and better documentation. If it saves you time and you have room in your budget, please consider contributing an amount that feels right to you. Sharing a reproducible example, translating a screen, or submitting a fix also helps.
@@ -37,5 +41,6 @@ MagicObject is free and open source. Donations help cover maintenance time, comp
 [Donation options](SUPPORT.md#english) · [Contributing](CONTRIBUTING.md#english) · [Report an issue](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 The app is available in Brazilian Portuguese, English and Spanish. The project’s own code is licensed under [GPL-3.0-only](LICENSE). See the [notices](NOTICE.md) for dependencies, examples and branding.
+
 
 
