@@ -6,7 +6,7 @@
 
 Open a model, compare the original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use MagicObject to prepare Archicad objects, produce a DXF drawing, or reuse your geometry in another tool.
 
-![MagicObject editor comparing two 3D views of a stool](docs/media/editor.webp)
+![MagicObject editor comparing two 3D views of a stool](docs/media/en/editor.webp)
 
 > **Public beta launches 8 December 2026 at 13:00 UTC.** Read the docs and try the original sample files today. Leave a **Star** at the top of this repository if the project interests you. App source and installers will be released on launch day.
 
@@ -26,9 +26,9 @@ Open a model, compare the original and optimized meshes, and refine materials, m
 3. Compare the two viewports, inspect dimensions under **Transform** and check UVs under **Mapping**.
 4. Use **Edit drawing** and **Save DXF**. Use **Save project** if you want to edit the model again later.
 
-![Automatic viewport orbit around the example model](docs/media/auto-orbita.gif)
+![Automatic viewport orbit around the example model](docs/media/en/auto-orbit.gif)
 
-[Gallery and walkthroughs](docs/GUIDE.en.md) · [Formats and requirements](docs/REQUIREMENTS.en.md) · [Building from source](docs/BUILD.md)
+[Gallery and walkthroughs](docs/GUIDE.en.md) · [Full illustrated manual](docs/manual/README.md#english) · [Formats and requirements](docs/REQUIREMENTS.en.md) · [Building from source](docs/BUILD.md)
 
 ## Support MagicObject
 
@@ -37,4 +37,5 @@ MagicObject is free and open source. Donations help cover maintenance time, comp
 [Donation options](SUPPORT.md#english) · [Contributing](CONTRIBUTING.md#english) · [Report an issue](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 The app is available in Brazilian Portuguese, English and Spanish. The project’s own code is licensed under [GPL-3.0-only](LICENSE). See the [notices](NOTICE.md) for dependencies, examples and branding.
+
 

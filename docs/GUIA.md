@@ -34,3 +34,24 @@ Exporte DXF para conferir os símbolos em CAD. Para uma biblioteca de Archicad, 
 
 Para trabalhar com vários objetos, use **Importar em lote** para arquivos separados ou as opções por grupo para uma cena com vários objetos. Confira unidades e texturas antes de rodar o lote completo.
 
+
+## Abrir SKP direto
+
+O instalador configura o leitor. Você fornece o ZIP oficial da Trimble, sujeito aos termos do SDK. Instalar apenas o SketchUp não configura a leitura direta.
+
+1. Na [página do SketchUp Desktop SDK](https://extensions.sketchup.com/sketchup-sdk), baixe o **ZIP para Windows x64**. Entre na sua conta Trimble e aceite os termos, se o site pedir. Guarde o ZIP como veio.
+2. Rode o instalador do MagicObject e marque **Configurar importação de SKP após instalar**. Depois da instalação, a janela do configurador pede que você selecione o ZIP.
+3. O configurador verifica as ferramentas C++ x64 e o Windows SDK. Se faltarem, ele baixa e inicia o instalador oficial da Microsoft. Aprove a instalação se o Windows pedir. Se houver pedido de reinicialização, reinicie e execute o configurador novamente.
+4. Quando aparecer **SKP configurado**, abra o MagicObject, clique **Abrir modelo** e escolha o arquivo SKP.
+
+Se já instalou o MagicObject, ou usa o ZIP portátil, abra a pasta do programa e dê dois cliques em **Ferramentas → SKP → Configurar-SKP.cmd**. No Prompt de Comando aberto na pasta do MagicObject, também dá para indicar o ZIP direto:
+
+~~~cmd
+"Ferramentas\SKP\Configurar-SKP.cmd" -SdkZip "C:\Downloads\SketchUp-SDK-Windows.zip"
+~~~
+
+[Integrações e termos do SDK](INTEGRACOES.md) · [Ferramentas C++ da Microsoft](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio)
+
+## Levar um modelo do SketchUp via DAE
+
+No SketchUp, abra o modelo e use **Arquivo → Exportar → Modelo 3D**. Escolha **Arquivo COLLADA (.dae)**, quando disponível. Abra o DAE no MagicObject e mantenha a pasta das texturas exportadas ao lado do arquivo. [Passos oficiais de exportação COLLADA](https://help.sketchup.com/en/sketchup/importing-and-exporting-collada-files)
