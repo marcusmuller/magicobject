@@ -51,7 +51,7 @@ jobs:
       - name: Conferir fontes e publicar se autorizado pelo horário
         if: steps.gate.outputs.proceed == 'true'
         env:
-          STAGING_READ_KEY: ${{ secrets.MAGICOBJECT_EMBARGO_READ_KEY }}
+          STAGING_READ_KEY: ${{ secrets.MAGICOBJECT_EMBARGO_READ_KEY_B64 }}
           GIT_TERMINAL_PROMPT: '0'
         shell: bash
         run: |
@@ -60,7 +60,7 @@ jobs:
           key="$RUNNER_TEMP/magicobject-staging-key"
           known="$RUNNER_TEMP/magicobject-known-hosts"
           trap 'rm -f "$key" "$known"' EXIT
-          printf '%s\n' "$STAGING_READ_KEY" > "$key"
+          printf '%s' "$STAGING_READ_KEY" | tr -d '[:space:]' | base64 --decode > "$key"
           gh api meta --jq '.ssh_keys[] | select(startswith("ssh-ed25519 ")) | "github.com " + .' > "$known"
           test -s "$known"
           export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known"
