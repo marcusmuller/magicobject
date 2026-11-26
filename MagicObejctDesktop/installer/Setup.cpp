@@ -31,11 +31,16 @@ constexpr const wchar_t* Done[]{L"Instalação concluída.",L"Installation compl
 constexpr const wchar_t* Failed[]{L"Não foi possível instalar. Confira o acesso à pasta e feche o MagicObject.",L"Installation failed. Check folder access and close MagicObject.",L"No se pudo instalar. Comprueba el acceso a la carpeta y cierra MagicObject."};
 constexpr const wchar_t* Run[]{L"Abrir",L"Open",L"Abrir"};
 constexpr const wchar_t* DesktopLink[]{L"Criar atalho na área de trabalho",L"Create a desktop shortcut",L"Crear acceso directo en el escritorio"};
+constexpr const wchar_t* ConfigureSkp[]{L"Configurar importação de SKP após instalar",L"Set up SKP import after installation",L"Configurar la importación SKP después de instalar"};
+constexpr const wchar_t* SkpSetupError[]{
+    L"MagicObject instalado. Abra Ferramentas\\SKP\\Configurar-SKP.cmd.",
+    L"MagicObject installed. Open Ferramentas\\SKP\\Configurar-SKP.cmd.",
+    L"MagicObject instalado. Abre Ferramentas\\SKP\\Configurar-SKP.cmd."};
 constexpr const wchar_t* Remove[]{L"Desinstalar",L"Uninstall",L"Desinstalar"};
 constexpr const wchar_t* Removed[]{L"MagicObject desinstalado.",L"MagicObject was uninstalled.",L"MagicObject se ha desinstalado."};
 constexpr const wchar_t* RemovalError[]{L"Feche o MagicObject e tente novamente.",L"Close MagicObject and try again.",L"Cierra MagicObject e inténtalo de nuevo."};
 constexpr const wchar_t* RemovalPrompt[]{L"Remover o MagicObject deste computador?",L"Remove MagicObject from this computer?",L"¿Desinstalar MagicObject de este equipo?"};
-HWND combo{},pathBox{},pathLabel{},browseButton{},installButton{},cancelButton{},languageLabel{},status{},progress{},desktopLink{};
+HWND combo{},pathBox{},pathLabel{},browseButton{},installButton{},cancelButton{},languageLabel{},status{},progress{},desktopLink{},skpSetup{};
 HFONT uiFont{},titleFont{},smallFont{};
 bool busy=false,installed=false,uninstalling=false;
 fs::path destination;
@@ -302,6 +307,7 @@ void ApplyLanguage()
     SetWindowTextW(installButton,uninstalling ? Remove[language] : Install[language]);
     SetWindowTextW(cancelButton,Cancel[language]);
     SetWindowTextW(desktopLink,DesktopLink[language]);
+    SetWindowTextW(skpSetup,ConfigureSkp[language]);
 }
 
 HWND Field(HWND window,const wchar_t* cls,const wchar_t* caption,DWORD style,int id,int x,int y,int w,int h)
@@ -334,14 +340,15 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
         SendMessageW(pathBox,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(10,10));
         browseButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,102,495,255,123,34);
         desktopLink=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_AUTOCHECKBOX,105,48,302,555,24);
-        status=Field(window,L"STATIC",L"",SS_LEFT,0,32,349,620,29);
+        skpSetup=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_AUTOCHECKBOX,106,48,327,555,24);
+        status=Field(window,L"STATIC",L"",SS_LEFT,0,32,364,620,25);
         SendMessageW(status,WM_SETFONT,reinterpret_cast<WPARAM>(smallFont),TRUE);
         progress=Field(window,PROGRESS_CLASSW,L"",PBS_MARQUEE,0,32,403,322,10);
         ShowWindow(progress,SW_HIDE);
         cancelButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDCANCEL,372,390,117,38);
         installButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDOK,501,390,125,38);
         if (uninstalling)
-            for (auto control : {combo,pathBox,pathLabel,languageLabel,browseButton,desktopLink}) ShowWindow(control,SW_HIDE);
+            for (auto control : {combo,pathBox,pathLabel,languageLabel,browseButton,desktopLink,skpSetup}) ShowWindow(control,SW_HIDE);
         ApplyLanguage();
         return 0;
     }
@@ -355,7 +362,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
         const auto border=CreatePen(PS_SOLID,1,RGB(199,213,231));
         const auto priorPen=SelectObject(dc,border);
         const auto priorBrush=SelectObject(dc,fieldBackground);
-        RoundRect(dc,24,132,642,uninstalling ? 232 : 334,22,22);
+        RoundRect(dc,24,132,642,uninstalling ? 232 : 357,22,22);
         SelectObject(dc,priorBrush);
         SelectObject(dc,priorPen);
         DeleteObject(border);
@@ -406,8 +413,10 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
             SetWindowTextW(cancelButton,Close[language]);
             ShowWindow(cancelButton,uninstalling ? SW_HIDE : SW_SHOW);
             EnableWindow(cancelButton,TRUE);
+            if (!uninstalling && l && !Launch(destination/L"Ferramentas"/L"SKP"/L"Configurar-SKP.cmd"))
+                SetWindowTextW(status,SkpSetupError[language]);
         } else {
-            for(auto control : {combo,pathBox,browseButton,cancelButton,desktopLink}) EnableWindow(control,TRUE);
+            for(auto control : {combo,pathBox,browseButton,cancelButton,desktopLink,skpSetup}) EnableWindow(control,TRUE);
         }
         return 0;
     case WM_COMMAND:
@@ -446,18 +455,19 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
                 destination=fs::path(text).lexically_normal();
             }
             const bool desktop=SendMessageW(desktopLink,BM_GETCHECK,0,0)==BST_CHECKED;
+            const bool configureSkp=!uninstalling && SendMessageW(skpSetup,BM_GETCHECK,0,0)==BST_CHECKED;
             busy=true;
-            for(auto control : {combo,pathBox,browseButton,cancelButton,installButton,desktopLink}) EnableWindow(control,FALSE);
+            for(auto control : {combo,pathBox,browseButton,cancelButton,installButton,desktopLink,skpSetup}) EnableWindow(control,FALSE);
             SetWindowTextW(status,uninstalling ? Remove[language] : Working[language]);
             ShowWindow(progress,SW_SHOW);
             SendMessageW(progress,PBM_SETMARQUEE,TRUE,30);
             try {
-                std::thread([window,dir=destination,desktop] {
+                std::thread([window,dir=destination,desktop,configureSkp] {
                     const auto com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
                     bool ok=false;
                     try { ok=uninstalling ? Uninstall(dir) : Deploy(dir,true,desktop,false); } catch (...) {}
                     if(SUCCEEDED(com)) CoUninitialize();
-                    PostMessageW(window,InstallFinished,ok,0);
+                    PostMessageW(window,InstallFinished,ok,configureSkp);
                 }).detach();
             } catch (...) {
                 PostMessageW(window,InstallFinished,FALSE,0);

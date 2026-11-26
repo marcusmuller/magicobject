@@ -17,6 +17,8 @@ try {
     Copy-Item -LiteralPath "$root/LICENSE","$root/NOTICE.md" -Destination $stage.FullName
     Copy-Item -LiteralPath "$root/docs/third-party" -Destination (Join-Path $stage.FullName 'Licencas') -Recurse
     Copy-Item -LiteralPath "$root/docs/REQUISITOS.md","$root/docs/REQUIREMENTS.en.md","$root/docs/INTEGRACOES.md" -Destination $stage.FullName
+    $skpTools = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'Ferramentas/SKP') -Force).FullName
+    Copy-Item -LiteralPath "$root/MagicObejctDesktop/tools/SketchUp/Configurar-SKP.cmd","$root/MagicObejctDesktop/tools/SketchUp/Configurar-SKP.ps1","$root/ObjetoClaro/src/SketchUpReader.cpp" -Destination $skpTools
     Set-Content -LiteralPath (Join-Path $stage.FullName 'language.cfg') -Value 'pt' -Encoding Ascii
     & tar.exe -a -cf (Join-Path $dest "$ArtifactPrefix-Portatil-Windows-x64.zip") -C $stage.FullName .
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compactar o app portátil.' }
@@ -27,4 +29,5 @@ try {
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }
 }
+
 

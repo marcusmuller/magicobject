@@ -11,8 +11,8 @@ Use Windows x64 and the [Microsoft Visual C++ Redistributable x64](https://learn
 | FBX, OBJ/MTL, GLB/glTF, STL, DAE | The core imports these formats independently. Keep companion material and texture files available. |
 | ZIP | Supports archives containing compatible models and assets. Extract the desired model yourself if several are included. |
 | BLEND | Requires a compatible Blender 4 or later. Blender is GPL-licensed and runs without a subscription. For portable Blender, set MAGICOBEJCT_BLENDER to its executable. [Blender downloads](https://www.blender.org/download/) |
-| SKP | Direct import needs the optional reader and matching Trimble SDK runtime, built and obtained under applicable terms. The public release omits those binaries. The reader does not need to launch SketchUp, and conversion to DAE, FBX or OBJ is an alternative when permitted by the originating software license. [Trimble SDK](https://extensions.sketchup.com/developers/sketchup_c_api/sketchup/index.html) |
-| RFA | Requires a usable Revit 2026 session with the locally built connector. Use valid Autodesk access through a subscription, trial or eligible educational license. [Revit trial](https://www.autodesk.com/products/revit/free-trial) |
+| SKP | Direct import needs the optional reader and matching Trimble SDK runtime, built and obtained under applicable terms. The public release omits those binaries. Use the [setup helper](GUIDE.en.md#open-skp-files-directly) with the official SDK or convert to DAE, FBX or OBJ in the originating software. [Trimble SDK](https://extensions.sketchup.com/developers/sketchup_c_api/sketchup/index.html) |
+| RFA | Requires a usable Revit 2026 session with the locally built connector. Opens Revit 2026 families and older files that this version can upgrade. Use valid Autodesk access through a subscription, trial or eligible educational license. [Revit trial](https://www.autodesk.com/products/revit/free-trial) |
 | GSM/LCF | Requires Graphisoft's compatible LP_XMLConverter.exe. MagicObject invokes the utility without launching Archicad or checking its entitlement. Use the converter under Graphisoft's terms. Arbitrary scripts, macros and protected objects may need the original environment and the owner’s password. [Archicad trial](https://www.graphisoft.com/en-us/trial/archicad/) |
 | .magicob | Native editable projects. Linked projects use saved resource paths. |
 
@@ -23,3 +23,5 @@ Use DXF for 2D symbols and optional 3D faces, GLB or FBX for common mesh exchang
 Keep a working copy of your library. Check units, pens, fills, and details after import and export. Complex library objects, missing maps and DXF display depend on the originating and receiving tools. Review generated AI suggestions before applying them.
 
 [Licensing details for SKP and RFA integrations](INTEGRACOES.md#english)
+
+

@@ -4,31 +4,53 @@
 
 ## Open and inspect
 
-![Light-mode MagicObject start screen](media/inicio.webp)
+![Light-mode MagicObject start screen](media/en/start.webp)
 
 Open [banco.obj](../examples/banco/banco.obj) and keep the MTL and PNGs beside it. In Perspective, enable auto-orbit to inspect both meshes. Use the Quality menu to compare the original materials with a Clay preset.
 
-![Auto-orbit in the model comparison view](media/auto-orbita.gif)
+![Auto-orbit in the model comparison view](media/en/auto-orbit.gif)
 
-![Orbit with a Clay material](media/orbita-clay.gif)
+![Orbit with a Clay material](media/en/clay-orbit.gif)
 
 ## Transform and align
 
 Use **Transform** to set uniform scale or final dimensions and move or rotate selected parts. Use **Alignment** to verify the exported pivot and insertion origin.
 
-![Dark-mode Transform tab](media/transformar.webp)
+![Dark-mode Transform tab](media/en/transform.webp)
 
 ## UV maps
 
 Select a material in **Mapping** and enable a UV Checker to inspect its scale and orientation. If maps are missing, use the texture search and point to the original asset folder. Use the arrow button to export loaded texture images.
 
-![UV mapping tab](media/mapeamento.webp)
+![UV mapping tab](media/en/mapping.webp)
 
 ## Draw and export
 
 Open **Edit drawing** in a symbol view. Use selection, polylines, and hatches to finish it. Save the project before trying major changes. If you use Ollama for suggestions, compare the proposal against the 3D view.
 
-![2D symbol editor with a front view](media/editor-2d.webp)
+![2D symbol editor with a front view](media/en/drawing-editor.webp)
 
 Export to DXF for CAD review. For Archicad libraries, complete the metadata and product photo, select GSM or LCF and load it in Library Manager. See [requirements](REQUIREMENTS.en.md). Use batch import for multiple files or group export when the scene already contains several groups. Verify units and textures before processing the whole batch.
 
+
+
+## Open SKP files directly
+
+The installer sets up the reader. You supply the official Trimble ZIP under the SDK terms. Installing SketchUp alone does not configure direct import.
+
+1. Download the **Windows x64 ZIP** from the [SketchUp Desktop SDK page](https://extensions.sketchup.com/sketchup-sdk). Sign in and accept the SDK terms if prompted. Keep the ZIP as downloaded.
+2. In MagicObject Setup, select **Set up SKP import after installation**. When the setup helper opens, select the ZIP.
+3. The helper checks for the x64 Microsoft C++ tools and Windows SDK. It downloads and starts the official Microsoft installer when they are missing. Approve the installation if Windows prompts you. If a restart is required, restart and run the helper again.
+4. When the helper displays **SKP is ready**, open MagicObject, click **Open model** and select the SKP file.
+
+For an existing or portable installation, double-click **Ferramentas → SKP → Configurar-SKP.cmd** in the program folder. From Command Prompt in that folder, you can also pass the ZIP directly:
+
+~~~cmd
+"Ferramentas\SKP\Configurar-SKP.cmd" -SdkZip "C:\Downloads\SketchUp-SDK-Windows.zip"
+~~~
+
+[Integration terms](INTEGRACOES.md#english) · [Microsoft C++ Build Tools](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio)
+
+## Bring in a SketchUp model as DAE
+
+In SketchUp, open the model and use **File → Export → 3D Model**. Select **COLLADA File (.dae)** when available. Open the DAE in MagicObject and keep the exported texture folder beside it. [Official COLLADA export steps](https://help.sketchup.com/en/sketchup/importing-and-exporting-collada-files)

@@ -5275,7 +5275,7 @@ class Window {
             Text(dc,desktop::Version,{left+85,y-79,right-24,y-58},smallFont,HeaderMuted);
             Text(dc,desktop::Tr(L"Otimize modelos para sua biblioteca do Archicad."),
                 {left+31,y-56,right-24,y-22},normal,HeaderText);
-            Text(dc,L"SKP, FBX, glTF/GLB, OBJ, STL, BLEND, RFA, DAE, GSM, LCF e ZIP",
+            Text(dc,desktop::Tr(L"SKP, FBX, glTF/GLB, OBJ, STL, BLEND, RFA, DAE, GSM, LCF e ZIP"),
                 {left+31,y-18,right-24,y+15},normal,HeaderMuted);
             Text(dc,desktop::Tr(L"Ou arraste um arquivo para esta janela."),
                 {left+31,y+124,right-24,y+154},smallFont,Muted);
@@ -5286,7 +5286,7 @@ class Window {
             Text(dc, desktop::Tr(L"Editar símbolo 2D"), {22, 20, width - 420, 60}, heading, Ink);
             const wchar_t* hint = L"Roda: zoom  ·  Botão do meio: Pan  ·  Delete: excluir seleção";
             switch (drawingTool) {
-                case PointerId: hint = L"Selecione com um clique. Para mover o texto, arraste-o."; break;
+                case PointerId: hint = desktop::Tr(L"Selecione com um clique. Para mover o texto, arraste-o."); break;
                 case PencilId: hint = L"Linha: clique nas pontas. Shift trava o ângulo em passos de 45°."; break;
                 case PolylineId: hint = L"Polilinha: Shift trava o ângulo. Enter ou botão direito conclui."; break;
                 case EraserId: hint = L"Borracha: clique numa linha ou arraste uma área."; break;
@@ -5331,15 +5331,15 @@ class Window {
         textAt(desktop::Tr(L"Nível de detalhe"), rightPanel, 88, width - 120, 114, bold, Ink);
         constexpr const wchar_t* names[]{L"Original", L"Leve", L"Equilibrado", L"Máximo"};
         const auto preset=std::find(DetailMarks.begin(),DetailMarks.end(),level);
-        const auto goal=L"Meta: "+Number(level)+L"%";
+        const auto goal=std::wstring(desktop::Tr(L"Meta:"))+L" "+Number(level)+L"%";
         textAt(preset==DetailMarks.end() ? goal :
-            std::wstring(names[preset-DetailMarks.begin()])+(level ? L"  ·  "+goal : L""),
+            std::wstring(desktop::Tr(names[preset-DetailMarks.begin()]))+(level ? L"  ·  "+goal : L""),
             rightPanel, 115, width - 22, 141, bold, Ink);
         std::wstring percentage = L"—";
         if (Ready()) {
             const int percent = static_cast<int>(std::lround(100. * (original - count) / original));
             percentage = (percent > 0 ? L"−" : L"") + std::to_wstring(percent) + L"%";
-            textAt(Number(original) + L" → " + Number(count) + L" faces triangulares",
+            textAt(Number(original) + L" → " + Number(count) + L" " + desktop::Tr(L"faces triangulares"),
                 rightPanel, 174, width - 22, 200, smallFont, Muted);
         } else {
             textAt(desktop::Tr(L"Calculando a prévia…"), rightPanel, 174, width - 22, 200, smallFont, Muted);
@@ -5369,20 +5369,20 @@ class Window {
                     textAt(axes[i],x,DimensionsY+78,x+col,DimensionsY+101,smallFont,Muted);
                 }
                 textAt(desktop::Tr(L"Escala uniforme"),rightPanel,DimensionsY+171,width-30,DimensionsY+191,bold,Ink);
-                textAt(L"Da origem (%)",rightPanel,DimensionsY+193,width-177,DimensionsY+222,smallFont,Muted);
+                textAt(desktop::Tr(L"Da origem (%)"),rightPanel,DimensionsY+193,width-177,DimensionsY+222,smallFont,Muted);
                 if (!dimensionError.empty())
                     textAt(dimensionError,rightPanel,DimensionsY+331,width-30,DimensionsY+351,smallFont,
                         darkTheme ? RGB(255,171,155) : RGB(155,45,28));
                 else if (!dimensionStatus.empty())
                     textAt(dimensionStatus,rightPanel,DimensionsY+331,width-30,DimensionsY+351,smallFont,Muted);
-                auto unitName = model.sourceUnit;
+                std::wstring unitName = desktop::Tr(model.sourceUnit.c_str());
                 if (unitName.empty())
-                    unitName = model.sourceMetersPerUnit ? L"1 unidade = " +
-                        FormatMeasure(*model.sourceMetersPerUnit) + L" m" : L"sem declaração (metros)";
-                textAt(L"Unidade de origem",rightPanel,DimensionsY+265,width-30,DimensionsY+285,bold,Ink);
-                textAt(L"Detectada no arquivo: "+unitName,rightPanel,DimensionsY+283,width-30,
+                    unitName = model.sourceMetersPerUnit ? desktop::Tr(L"1 unidade = ") +
+                        FormatMeasure(*model.sourceMetersPerUnit) + L" m" : desktop::Tr(L"sem declaração (metros)");
+                textAt(desktop::Tr(L"Unidade de origem"),rightPanel,DimensionsY+265,width-30,DimensionsY+285,bold,Ink);
+                textAt(desktop::Tr(L"Detectada no arquivo: ")+unitName,rightPanel,DimensionsY+283,width-30,
                     DimensionsY+305,smallFont,Muted);
-                textAt(L"Reinterpretar altera o tamanho real.",rightPanel,DimensionsY+357,width-30,
+                textAt(desktop::Tr(L"Reinterpretar altera o tamanho real."),rightPanel,DimensionsY+357,width-30,
                     DimensionsY+381,smallFont,Muted);
             }
         }
@@ -5477,8 +5477,8 @@ class Window {
             });
             textAt(mappingStatus.empty() && missing ? Number(missing)+L" textura(s) pendente(s)" : mappingStatus,
                 rightPanel,tools+62,width-31,tools+84,smallFont,Muted);
-            textAt(L"Geometria",rightPanel,tools+84,width-31,tools+109,bold,Ink);
-            textAt(L"Conserva materiais e mapeamento UV",rightPanel,tools+139,width-31,tools+161,smallFont,Muted);
+            textAt(desktop::Tr(L"Geometria"),rightPanel,tools+84,width-31,tools+109,bold,Ink);
+            textAt(desktop::Tr(L"Conserva materiais e mapeamento UV"),rightPanel,tools+139,width-31,tools+161,smallFont,Muted);
         }
         if (ModelPanel()) {
             const int photoTop=ModelPhotoY;
@@ -5504,7 +5504,7 @@ class Window {
                 SetStretchBltMode(dc, mode);
             } else {
                 Text(dc, L"+", photo, heading, Muted, DT_CENTER);
-                textAt(L"ou arraste um PNG, JPG ou BMP", rightPanel, photoTop + 54, width - 22, photoTop + 74, smallFont, Muted);
+                textAt(desktop::Tr(L"ou arraste um PNG, JPG ou BMP"), rightPanel, photoTop + 54, width - 22, photoTop + 74, smallFont, Muted);
             }
         }
         if (transform && !transform->copy) {

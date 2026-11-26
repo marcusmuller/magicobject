@@ -26,7 +26,7 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 ![Órbita automática em torno do modelo na viewport](docs/media/auto-orbita.gif)
 
-[Galeria e tutoriais](docs/GUIA.md) · [Formatos, instalação e licenças externas](docs/REQUISITOS.md) · [Compilar](docs/BUILD.md)
+[Galeria e tutoriais](docs/GUIA.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUISITOS.md) · [Compilar](docs/BUILD.md)
 
 ## Pré-requisitos
 
@@ -39,3 +39,4 @@ O MagicObject é grátis e de código aberto. As doações ajudam a pagar o temp
 [Doações no Brasil e no exterior](SUPPORT.md) · [Como contribuir](CONTRIBUTING.md) · [Relatar um problema](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 A interface está em português, inglês e espanhol. O código próprio é licenciado sob [GPL-3.0-only](LICENSE). Dependências, amostras e marca têm [avisos próprios](NOTICE.md).
+
