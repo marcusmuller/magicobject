@@ -1,0 +1,14 @@
+name: "Sugerir uma melhoria / Suggest an improvement"
+description: "Conte qual tarefa você quer resolver / Describe the workflow you want to improve"
+title: "[Sugestão] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: "Tarefa e caso de uso / Task and use case"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Comportamento desejado / Desired behavior"

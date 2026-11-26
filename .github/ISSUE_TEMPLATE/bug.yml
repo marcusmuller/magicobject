@@ -1,0 +1,24 @@
+name: "Relatar um erro / Report a bug"
+description: "Descreva um problema reproduzível / Describe a reproducible problem"
+title: "[Bug] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: "Versão, Windows, idioma e formato / App version, Windows, language and format"
+      placeholder: "vBETA 0.1, Windows 11, pt-BR, OBJ"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Como reproduzir / Steps to reproduce"
+      description: "Anexe apenas arquivos que pode compartilhar / Attach only files you may share."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Resultado atual e esperado / Actual and expected behavior"
+    validations:
+      required: true

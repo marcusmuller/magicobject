@@ -1,0 +1,14 @@
+**/build/
+**/.vs/
+**/bin/
+**/obj/
+assimp-5.4.3/
+assimp-5.4.3-fontes.zip
+*.exe
+*.dll
+*.pdb
+*.obj
+!examples/**/*.obj
+*.user
+*.magicob
+*.log

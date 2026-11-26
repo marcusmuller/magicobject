@@ -1,0 +1,7 @@
+newmtl carvalho
+Kd 0.72 0.49 0.27
+map_Kd carvalho.png
+
+newmtl tecido
+Kd 0.27 0.62 0.59
+map_Kd tecido.png
