@@ -2,13 +2,11 @@
 
 **Prepare 3D models for architectural libraries. Free for Windows x64.**
 
-[Português (Brasil)](README.md) · English · [Support the project](SUPPORT.md#english)
+[Português (Brasil)](README.md) · English · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Support the project](SUPPORT.md#english)
 
 Open a model, compare the original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use MagicObject to prepare Archicad objects, produce a DXF drawing, or reuse your geometry in another tool.
 
 ![MagicObject editor comparing two 3D views of a stool](docs/media/editor.webp)
-
-> **Public beta launches 8 December 2026 at 13:00 UTC.** Read the docs and try the original sample files today. Leave a **Star** at the top of this repository if the project interests you. App source and installers will be released on launch day.
 
 ## Features
 
@@ -21,7 +19,7 @@ Open a model, compare the original and optimized meshes, and refine materials, m
 
 ## Try the example
 
-1. Explore the [illustrated guide](docs/GUIDE.en.md) today. After release, download the app from [Releases](https://github.com/marcusmuller/magicobject/releases).
+1. Download the installer or portable ZIP from [Releases](https://github.com/marcusmuller/magicobject/releases). Extract the entire portable archive.
 2. Open [banco.obj](examples/banco/banco.obj) and keep its MTL and two maps in the same directory. The project’s original example is available under CC0.
 3. Compare the two viewports, inspect dimensions under **Transform** and check UVs under **Mapping**.
 4. Use **Edit drawing** and **Save DXF**. Use **Save project** if you want to edit the model again later.
@@ -37,4 +35,3 @@ MagicObject is free and open source. Donations help cover maintenance time, comp
 [Donation options](SUPPORT.md#english) · [Contributing](CONTRIBUTING.md#english) · [Report an issue](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 The app is available in Brazilian Portuguese, English and Spanish. The project’s own code is licensed under [GPL-3.0-only](LICENSE). See the [notices](NOTICE.md) for dependencies, examples and branding.
-

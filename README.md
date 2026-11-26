@@ -2,13 +2,11 @@
 
 **Prepare modelos 3D para bibliotecas de arquitetura. Grátis para Windows x64.**
 
-Português (Brasil) · [English](README.en.md) · [Apoie o projeto](SUPPORT.md)
+Português (Brasil) · [English](README.en.md) · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Apoie o projeto](SUPPORT.md)
 
 Abra um modelo, compare a malha original com a otimizada e refine materiais, medidas e símbolos 2D antes de exportar. Use o MagicObject para preparar objetos para o Archicad, criar um DXF de documentação ou reaproveitar a geometria em outras ferramentas.
 
 ![Editor do MagicObject com um banco nos painéis de comparação 3D](docs/media/editor.webp)
-
-> **Lançamento da beta em 8 de dezembro de 2026, às 10h em São Paulo (13h UTC).** A documentação e o banco de exemplo já estão disponíveis. Se o projeto interessar, clique em **Star** no topo do repositório. O código do app e os instaladores chegam na data de lançamento.
 
 ## O que você pode fazer
 
@@ -21,7 +19,7 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 ## Comece pelo exemplo
 
-1. Explore desde já o [guia ilustrado](docs/GUIA.md). A partir do lançamento, baixe o app em [Releases](https://github.com/marcusmuller/magicobject/releases).
+1. Baixe o instalador ou o ZIP portátil em [Releases](https://github.com/marcusmuller/magicobject/releases). Extraia todo o ZIP para usar a versão portátil.
 2. Abra [banco.obj](examples/banco/banco.obj) mantendo o MTL e os dois mapas na mesma pasta. O exemplo foi criado para este projeto e pode ser reutilizado sob CC0.
 3. Explore as vistas original e otimizada. Abra **Transformar** para conferir as medidas e **Mapeamento** para inspecionar os UVs.
 4. Edite uma vista em **Editar desenho** e use **Salvar DXF**. Para retomar o trabalho depois, use **Salvar projeto**.
@@ -41,4 +39,3 @@ O MagicObject é grátis e de código aberto. As doações ajudam a pagar o temp
 [Doações no Brasil e no exterior](SUPPORT.md) · [Como contribuir](CONTRIBUTING.md) · [Relatar um problema](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 A interface está em português, inglês e espanhol. O código próprio é licenciado sob [GPL-3.0-only](LICENSE). Dependências, amostras e marca têm [avisos próprios](NOTICE.md).
-

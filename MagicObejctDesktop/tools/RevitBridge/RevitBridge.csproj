@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MagicObejct.RevitBridge</AssemblyName>
+    <RevitRoot Condition="'$(RevitRoot)' == ''">$(ProgramW6432)\Autodesk\Revit 2026</RevitRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="RevitAPI" HintPath="$(RevitRoot)\RevitAPI.dll" Private="false" />
+    <Reference Include="RevitAPIUI" HintPath="$(RevitRoot)\RevitAPIUI.dll" Private="false" />
+  </ItemGroup>
+</Project>
