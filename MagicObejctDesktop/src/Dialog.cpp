@@ -5885,6 +5885,7 @@ class Window {
         }
         const bool projectFile=_wcsicmp(file.extension().c_str(),L".magicob")==0;
         if (projectFile && !ConfirmProjectChanges()) return;
+        if (!OfferSketchUpSetup(hwnd,file)) return;
         importWorker=std::async(std::launch::async,[file,projectFile] {
             if (projectFile) return ReadProject(file);
             RequireSketchUpReader(file);

@@ -357,6 +357,7 @@ void Run()
                     if (!current) ++index;
                     continue;
                 }
+                if (!OfferSketchUpSetup(nullptr,file)) { ++index; continue; }
                 current=OpenModel(file);
             } catch (const std::exception& error) {
                 const auto action=L"Não foi possível abrir "+queue[index].file.filename().wstring()+L".";

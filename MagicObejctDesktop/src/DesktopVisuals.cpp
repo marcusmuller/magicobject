@@ -244,14 +244,14 @@ INT_PTR DialogPalette(HWND dialog,UINT message,WPARAM w,LPARAM)
     return FALSE;
 }
 
-void DialogButton(const DRAWITEMSTRUCT& item,bool dark,Icon icon,bool active)
+void DialogButton(const DRAWITEMSTRUCT& item,bool dark,Icon icon,bool active,COLORREF background)
 {
     const auto dc=item.hDC;
     auto area=item.rcItem;
     const bool focus=(item.itemState&ODS_FOCUS)!=0;
     const bool selected=(item.itemState&ODS_SELECTED)!=0 || active;
     const bool disabled=(item.itemState&ODS_DISABLED)!=0;
-    const auto body=CreateSolidBrush(dark ? RGB(19,26,36) : RGB(236,243,250));
+    const auto body=CreateSolidBrush(background!=CLR_INVALID ? background : dark ? RGB(19,26,36) : RGB(236,243,250));
     FillRect(dc,&area,body); DeleteObject(body);
     InflateRect(&area,-1,-1);
     Glass(dc,area,selected ? (dark ? RGB(54,100,143) : RGB(205,229,249)) :

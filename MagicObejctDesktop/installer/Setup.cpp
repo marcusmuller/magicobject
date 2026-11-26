@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cwctype>
 #include <algorithm>
@@ -32,19 +33,41 @@ constexpr const wchar_t* Failed[]{L"Não foi possível instalar. Confira o acess
 constexpr const wchar_t* Run[]{L"Abrir",L"Open",L"Abrir"};
 constexpr const wchar_t* DesktopLink[]{L"Criar atalho na área de trabalho",L"Create a desktop shortcut",L"Crear acceso directo en el escritorio"};
 constexpr const wchar_t* ConfigureSkp[]{L"Configurar importação de SKP após instalar",L"Set up SKP import after installation",L"Configurar la importación SKP después de instalar"};
-constexpr const wchar_t* SkpSetupError[]{
-    L"MagicObject instalado. Abra Ferramentas\\SKP\\Configurar-SKP.cmd.",
-    L"MagicObject installed. Open Ferramentas\\SKP\\Configurar-SKP.cmd.",
-    L"MagicObject instalado. Abre Ferramentas\\SKP\\Configurar-SKP.cmd."};
+constexpr const wchar_t* SkpNote[]{
+    L"SKP experimental. Requer internet e compilação local (estimativa de 30 s a 2 min). Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais e tempo adicional para instalá-las.",
+    L"Experimental SKP. Requires internet and a local build (roughly 30 sec to 2 min). If C++ tools are missing, allow about 2 GB or more and extra installation time.",
+    L"SKP experimental. Requiere internet y compilación local (unos 30 s a 2 min). Si faltan herramientas C++, reserva unos 2 GB o más y tiempo adicional para instalarlas."};
+constexpr const wchar_t* SdkTitle[]{L"Configurar importação de SKP",L"Set up SKP import",L"Configurar la importación SKP"};
+constexpr const wchar_t* SdkInstructions[]{
+    L"Abra a página oficial da Trimble, aceite os termos do SDK e baixe o ZIP para Windows x64. Depois selecione o ZIP aqui. Se quiser, pule esta etapa e use o MagicObject com outros formatos.",
+    L"Open Trimble’s official page, accept the SDK terms and download the Windows x64 ZIP. Then select the ZIP here. You can skip this step and use MagicObject with other formats.",
+    L"Abre la página oficial de Trimble, acepta los términos del SDK y descarga el ZIP para Windows x64. Luego selecciona el ZIP. Puedes omitir este paso y usar MagicObject con otros formatos."};
+constexpr const wchar_t* DownloadSdk[]{L"Abrir página da Trimble",L"Open Trimble website",L"Abrir la página de Trimble"};
+constexpr const wchar_t* SelectSdk[]{L"Selecionar ZIP…",L"Select ZIP…",L"Seleccionar ZIP…"};
+constexpr const wchar_t* SkipSdk[]{L"Pular SKP",L"Skip SKP",L"Omitir SKP"};
+constexpr const wchar_t* SdkWorking[]{L"Preparando SKP. Aguarde a compilação e aprove a instalação da Microsoft se solicitada.",L"Setting up SKP. Wait for the build and approve the Microsoft installer if prompted.",L"Preparando SKP. Espera la compilación y aprueba el instalador de Microsoft si aparece."};
+constexpr const wchar_t* SdkSkipped[]{L"MagicObject instalado. Os componentes da Trimble não foram instalados.",L"MagicObject installed. Trimble components were not installed.",L"MagicObject instalado. Los componentes de Trimble no se instalaron."};
+constexpr const wchar_t* SdkPreserved[]{L"Configuração ignorada. O leitor SKP existente foi mantido.",L"SKP setup skipped. The existing reader was kept.",L"Configuración omitida. Se conservó el lector SKP existente."};
+constexpr const wchar_t* SdkReady[]{L"Instalação concluída. Importação de SKP pronta.",L"Installation complete. SKP import is ready.",L"Instalación completada. La importación SKP está lista."};
+constexpr const wchar_t* SdkFailed[]{L"SKP não configurado. Confira o ZIP e os avisos da Microsoft ou pule esta etapa.",L"SKP setup failed. Check the ZIP and Microsoft installer messages, or skip this step.",L"No se configuró SKP. Revisa el ZIP y los mensajes de Microsoft u omite este paso."};
+constexpr const wchar_t* SdkRestart[]{L"Reinicie o Windows. Depois abra Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Restart Windows, then open Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Reinicia Windows y abre Ferramentas\\SKP\\Configurar-SKP.cmd."};
+constexpr const wchar_t* Repair[]{L"Reparar",L"Repair",L"Reparar"};
+constexpr const wchar_t* Maintenance[]{
+    L"Instalação encontrada. Escolha Reparar ou Remover.",
+    L"Existing installation found. Choose Repair or Remove.",
+    L"Instalación encontrada. Elige Reparar o Quitar."};
+constexpr const wchar_t* RemoveExisting[]{L"Remover…",L"Remove…",L"Quitar…"};
 constexpr const wchar_t* Remove[]{L"Desinstalar",L"Uninstall",L"Desinstalar"};
 constexpr const wchar_t* Removed[]{L"MagicObject desinstalado.",L"MagicObject was uninstalled.",L"MagicObject se ha desinstalado."};
 constexpr const wchar_t* RemovalError[]{L"Feche o MagicObject e tente novamente.",L"Close MagicObject and try again.",L"Cierra MagicObject e inténtalo de nuevo."};
 constexpr const wchar_t* RemovalPrompt[]{L"Remover o MagicObject deste computador?",L"Remove MagicObject from this computer?",L"¿Desinstalar MagicObject de este equipo?"};
 HWND combo{},pathBox{},pathLabel{},browseButton{},installButton{},cancelButton{},languageLabel{},status{},progress{},desktopLink{},skpSetup{};
+HWND skpNote{},sdkTitle{},sdkInstructions{},sdkWebsite{},sdkZip{},removeButton{};
 HFONT uiFont{},titleFont{},smallFont{};
-bool busy=false,installed=false,uninstalling=false;
+bool busy=false,installed=false,uninstalling=false,repairing=false,skpPage=false;
 fs::path destination;
 constexpr UINT InstallFinished=WM_APP+1;
+constexpr UINT SkpFinished=WM_APP+2;
 constexpr COLORREF Background=RGB(245,248,252), Card=RGB(255,255,255), Ink=RGB(26,42,63), Muted=RGB(75,96,121);
 HBRUSH fieldBackground{},windowBackground{};
 constexpr const wchar_t* LanguageTitle[]{L"Idioma do aplicativo",L"App language",L"Idioma de la aplicación"};
@@ -161,6 +184,105 @@ bool SafeFile(const fs::path& base,const fs::path& rel)
     return true;
 }
 
+bool ManagedInstallation(const fs::path& path)
+{
+    try {
+        if (!path.is_absolute() || path==path.root_path() || !fs::is_directory(path) ||
+            (GetFileAttributesW(path.c_str())&FILE_ATTRIBUTE_REPARSE_POINT) || !SafeFile(path,Manifest))
+            return false;
+        std::ifstream manifest(path/Manifest,std::ios::binary);
+        bool app=false,uninstaller=false;
+        for (std::string line;std::getline(manifest,line);) {
+            if (!line.empty() && line.back()=='\r') line.pop_back();
+            if (line==fs::path(AppFile).u8string()) app=true;
+            if (line==fs::path(Uninstaller).u8string()) uninstaller=true;
+        }
+        return app && uninstaller;
+    } catch (const fs::filesystem_error&) { return false; }
+}
+
+fs::path ExistingInstallation(const fs::path& preferred)
+{
+    if (ManagedInstallation(preferred)) return preferred;
+    HKEY root{};
+    if (RegOpenKeyExW(HKEY_CURRENT_USER,RegistryRoot,0,KEY_READ,&root)!=ERROR_SUCCESS) return {};
+    fs::path found;
+    for (DWORD index=0;;++index) {
+        wchar_t name[256]{};
+        DWORD size=ARRAYSIZE(name);
+        const auto result=RegEnumKeyExW(root,index,name,&size,nullptr,nullptr,nullptr,nullptr);
+        if (result==ERROR_MORE_DATA) continue;
+        if (result!=ERROR_SUCCESS) break;
+        if (std::wstring_view(name).rfind(L"MagicObject Desktop-",0)!=0) continue;
+        wchar_t value[32768]{};
+        DWORD bytes=sizeof(value);
+        if (RegGetValueW(root,name,L"InstallLocation",RRF_RT_REG_SZ,nullptr,value,&bytes)==ERROR_SUCCESS) {
+            auto path=fs::path(value).lexically_normal();
+            if (ManagedInstallation(path)) { found=std::move(path); break; }
+        }
+    }
+    RegCloseKey(root);
+    return found;
+}
+
+bool HasSkpReader(const fs::path& app)
+{
+    for (auto name : {L"SketchUpReader.exe",L"SketchUpAPI.dll",L"SketchUpCommonPreferences.dll"}) {
+        const auto attributes=GetFileAttributesW((app/L"SKP-Trimble"/name).c_str());
+        if (attributes==INVALID_FILE_ATTRIBUTES || (attributes&FILE_ATTRIBUTE_DIRECTORY)) return false;
+    }
+    return true;
+}
+
+fs::path PickPath(HWND window,bool folder)
+{
+    fs::path path;
+    IFileOpenDialog* picker=nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&picker)))) return {};
+    picker->SetOptions(FOS_FORCEFILESYSTEM|(folder ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
+    picker->SetTitle(folder ? Target[language] : SdkTitle[language]);
+    if (!folder) {
+        const COMDLG_FILTERSPEC filter{L"SketchUp Desktop SDK (*.zip)",L"*.zip"};
+        picker->SetFileTypes(1,&filter);
+        IShellItem* downloads=nullptr;
+        if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Downloads,KF_FLAG_DEFAULT,nullptr,IID_PPV_ARGS(&downloads)))) {
+            picker->SetDefaultFolder(downloads);
+            downloads->Release();
+        }
+    }
+    IShellItem* item=nullptr;
+    if (SUCCEEDED(picker->Show(window)) && SUCCEEDED(picker->GetResult(&item))) {
+        PWSTR value=nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&value))) {
+            path=value;
+            CoTaskMemFree(value);
+        }
+        item->Release();
+    }
+    picker->Release();
+    return path;
+}
+
+DWORD ConfigureReader(const fs::path& app,const fs::path& zip)
+{
+    wchar_t system[MAX_PATH]{};
+    if (!GetSystemDirectoryW(system,ARRAYSIZE(system))) return 1;
+    const auto powershell=fs::path(system)/L"WindowsPowerShell"/L"v1.0"/L"powershell.exe";
+    const auto helper=app/L"Ferramentas"/L"SKP"/L"Configurar-SKP.ps1";
+    auto command=L"\""+powershell.wstring()+L"\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+
+        helper.wstring()+L"\" -InstallTools -SdkZip \""+zip.wstring()+L"\"";
+    STARTUPINFOW startup{};
+    startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(powershell.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,app.c_str(),&startup,&process)) return 1;
+    WaitForSingleObject(process.hProcess,INFINITE);
+    DWORD result=1;
+    GetExitCodeProcess(process.hProcess,&result);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return result==0 && !HasSkpReader(app) ? 1 : result;
+}
+
 bool Extract(const fs::path& dir, const fs::path& archive)
 {
     wchar_t system[MAX_PATH]{};
@@ -198,8 +320,9 @@ bool Deploy(const fs::path& dir,bool shortcuts,bool desktop,bool portable)
     try {
         if (fs::exists(dir) && (!fs::is_directory(dir) ||
                 (GetFileAttributesW(dir.c_str())&FILE_ATTRIBUTE_REPARSE_POINT))) return false;
-        if (fs::exists(dir) && !fs::is_empty(dir) &&
-            !(SafeFile(dir,AppFile) && fs::is_regular_file(dir/AppFile) && fs::is_regular_file(dir/L"LEIA-ME.txt")))
+        if (fs::exists(dir) && !fs::is_empty(dir) && !ManagedInstallation(dir) &&
+            !(SafeFile(dir,AppFile) && fs::is_regular_file(dir/AppFile) &&
+                (fs::is_regular_file(dir/L"LEIA-ME.txt") || fs::is_regular_file(dir/L"NOTICE.md"))))
             return false;
         fs::create_directories(dir.parent_path());
         const auto stage=dir.parent_path()/(L".MagicObject-setup-"+std::to_wstring(GetCurrentProcessId()));
@@ -275,6 +398,7 @@ bool Uninstall(const fs::path& dir)
         if (!input) return false;
         std::vector<fs::path> files;
         for (std::string line;std::getline(input,line);) {
+            if (!line.empty() && line.back()=='\r') line.pop_back();
             const auto rel=fs::u8path(line);
             if (!SafeFile(dir,rel) || (fs::exists(dir/rel) && !fs::is_regular_file(dir/rel))) return false;
             files.push_back(rel);
@@ -291,6 +415,12 @@ bool Uninstall(const fs::path& dir)
             }
         }
         fs::remove(dir/Manifest);
+        for (auto name : {L"SketchUpReader.exe",L"SketchUpAPI.dll",L"SketchUpCommonPreferences.dll"}) {
+            const auto rel=fs::path(L"SKP-Trimble")/name;
+            if (SafeFile(dir,rel) && fs::is_regular_file(dir/rel)) fs::remove(dir/rel);
+        }
+        if (SafeFile(dir,L"SKP-Trimble") && fs::is_directory(dir/L"SKP-Trimble") && fs::is_empty(dir/L"SKP-Trimble"))
+            fs::remove(dir/L"SKP-Trimble");
         if (fs::is_empty(dir)) fs::remove(dir);
         RegDeleteKeyW(HKEY_CURRENT_USER,RegistrationKey(dir).c_str());
         RemoveShortcut(dir,FOLDERID_Programs);
@@ -304,10 +434,66 @@ void ApplyLanguage()
     SetWindowTextW(languageLabel,LanguageTitle[language]);
     SetWindowTextW(pathLabel,Target[language]);
     SetWindowTextW(browseButton,Browse[language]);
-    SetWindowTextW(installButton,uninstalling ? Remove[language] : Install[language]);
+    SetWindowTextW(installButton,uninstalling ? Remove[language] : repairing ? Repair[language] : Install[language]);
     SetWindowTextW(cancelButton,Cancel[language]);
     SetWindowTextW(desktopLink,DesktopLink[language]);
     SetWindowTextW(skpSetup,ConfigureSkp[language]);
+    SetWindowTextW(skpNote,SkpNote[language]);
+    SetWindowTextW(sdkTitle,SdkTitle[language]);
+    SetWindowTextW(sdkInstructions,SdkInstructions[language]);
+    SetWindowTextW(sdkWebsite,DownloadSdk[language]);
+    SetWindowTextW(sdkZip,SelectSdk[language]);
+    SetWindowTextW(removeButton,RemoveExisting[language]);
+    if (repairing && !uninstalling) SetWindowTextW(status,Maintenance[language]);
+}
+
+void ShowSetupPage(HWND window)
+{
+    const bool form=!skpPage && !uninstalling;
+    for(auto control : {combo,pathBox,pathLabel,languageLabel,browseButton,desktopLink,skpSetup,skpNote})
+        ShowWindow(control,form && (control!=desktopLink || !repairing) ? SW_SHOW : SW_HIDE);
+    ShowWindow(skpNote,uninstalling ? SW_HIDE : SW_SHOW);
+    for(auto control : {sdkTitle,sdkInstructions,sdkWebsite,sdkZip})
+        ShowWindow(control,skpPage ? SW_SHOW : SW_HIDE);
+    ShowWindow(removeButton,repairing && !installed && !uninstalling ? SW_SHOW : SW_HIDE);
+    ShowWindow(installButton,skpPage ? SW_HIDE : SW_SHOW);
+    InvalidateRect(window,nullptr,TRUE);
+}
+
+void ShowInstalled(HWND window,const wchar_t* message)
+{
+    skpPage=false;
+    ShowSetupPage(window);
+    SetWindowTextW(status,message);
+    SetWindowTextW(installButton,uninstalling ? Close[language] : Run[language]);
+    SetWindowTextW(cancelButton,Close[language]);
+    ShowWindow(cancelButton,uninstalling ? SW_HIDE : SW_SHOW);
+    EnableWindow(installButton,TRUE);
+    EnableWindow(cancelButton,TRUE);
+}
+
+void ChooseDestination(HWND window,const fs::path& dir)
+{
+    destination=dir;
+    repairing=ManagedInstallation(dir);
+    SetWindowTextW(pathBox,dir.c_str());
+    SendMessageW(pathBox,EM_SETREADONLY,repairing,0);
+    if (repairing) {
+        std::ifstream config(dir/L"language.cfg");
+        std::string tag;
+        config>>tag;
+        if (tag=="pt" || tag=="en" || tag=="es") {
+            language=tag=="es" ? 2 : tag=="en" ? 1 : 0;
+            SendMessageW(combo,CB_SETCURSEL,language,0);
+        }
+        SendMessageW(skpSetup,BM_SETCHECK,BST_UNCHECKED,0);
+        ShowWindow(desktopLink,SW_HIDE);
+    } else {
+        SetWindowTextW(status,L"");
+    }
+    ApplyLanguage();
+    ShowSetupPage(window);
+    EnableWindow(desktopLink,!repairing);
 }
 
 HWND Field(HWND window,const wchar_t* cls,const wchar_t* caption,DWORD style,int id,int x,int y,int w,int h)
@@ -341,20 +527,31 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
         browseButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,102,495,255,123,34);
         desktopLink=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_AUTOCHECKBOX,105,48,302,555,24);
         skpSetup=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_AUTOCHECKBOX,106,48,327,555,24);
-        status=Field(window,L"STATIC",L"",SS_LEFT,0,32,364,620,25);
+        skpNote=Field(window,L"STATIC",L"",SS_LEFT,0,48,354,570,55);
+        sdkTitle=Field(window,L"STATIC",L"",SS_LEFT,0,48,153,550,28);
+        sdkInstructions=Field(window,L"STATIC",L"",SS_LEFT,0,48,191,550,100);
+        sdkWebsite=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,107,48,293,251,38);
+        sdkZip=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,108,313,293,186,38);
+        SendMessageW(skpNote,WM_SETFONT,reinterpret_cast<WPARAM>(smallFont),TRUE);
+        status=Field(window,L"STATIC",L"",SS_LEFT,0,32,428,602,43);
         SendMessageW(status,WM_SETFONT,reinterpret_cast<WPARAM>(smallFont),TRUE);
-        progress=Field(window,PROGRESS_CLASSW,L"",PBS_MARQUEE,0,32,403,322,10);
+        progress=Field(window,PROGRESS_CLASSW,L"",PBS_MARQUEE,0,32,494,204,10);
         ShowWindow(progress,SW_HIDE);
-        cancelButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDCANCEL,372,390,117,38);
-        installButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDOK,501,390,125,38);
-        if (uninstalling)
-            for (auto control : {combo,pathBox,pathLabel,languageLabel,browseButton,desktopLink,skpSetup}) ShowWindow(control,SW_HIDE);
-        ApplyLanguage();
+        removeButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,109,246,478,114,38);
+        cancelButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDCANCEL,372,478,117,38);
+        installButton=Field(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,IDOK,501,478,125,38);
+        if (uninstalling) {
+            ApplyLanguage();
+            ShowSetupPage(window);
+        } else {
+            const auto existing=destination.empty() ? ExistingInstallation(defaultPath) : fs::path{};
+            ChooseDestination(window,existing.empty() ? (destination.empty() ? defaultPath : destination) : existing);
+        }
         return 0;
     }
-    case WM_PAINT: {
+    case WM_PAINT: case WM_PRINTCLIENT: {
         PAINTSTRUCT paint{};
-        const auto dc=BeginPaint(window,&paint);
+        const auto dc=message==WM_PAINT ? BeginPaint(window,&paint) : reinterpret_cast<HDC>(w);
         RECT r{};
         GetClientRect(window,&r);
         FillRect(dc,&r,windowBackground);
@@ -362,7 +559,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
         const auto border=CreatePen(PS_SOLID,1,RGB(199,213,231));
         const auto priorPen=SelectObject(dc,border);
         const auto priorBrush=SelectObject(dc,fieldBackground);
-        RoundRect(dc,24,132,642,uninstalling ? 232 : 357,22,22);
+        RoundRect(dc,24,132,642,uninstalling ? 232 : 417,22,22);
         SelectObject(dc,priorBrush);
         SelectObject(dc,priorPen);
         DeleteObject(border);
@@ -381,7 +578,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
             TextOutW(dc,46,170,RemovalPrompt[language],static_cast<int>(wcslen(RemovalPrompt[language])));
         }
         SelectObject(dc,prior);
-        EndPaint(window,&paint);
+        if (message==WM_PAINT) EndPaint(window,&paint);
         return 0;
     }
     case WM_CTLCOLORSTATIC: case WM_CTLCOLOREDIT: case WM_CTLCOLORLISTBOX: case WM_CTLCOLORBTN: {
@@ -395,10 +592,12 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
     case WM_DRAWITEM:
         desktop::DialogButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l),false,
             w==102 || (installed && !uninstalling && w==IDOK) ? desktop::Icon::Open :
-            w==IDOK ? desktop::Icon::Check : desktop::Icon::None,w==IDOK);
+            w==IDOK ? desktop::Icon::Check : desktop::Icon::None,w==IDOK || w==108,
+            w==102 || w==107 || w==108 ? Card : Background);
         return TRUE;
     case WM_CLOSE:
-        if(!busy) DestroyWindow(window);
+        if(!busy && skpPage) ShowInstalled(window,HasSkpReader(destination) ? SdkPreserved[language] : SdkSkipped[language]);
+        else if(!busy) DestroyWindow(window);
         return 0;
     case InstallFinished:
         busy=false;
@@ -409,15 +608,29 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
             (installed ? Done[language] : Failed[language]));
         EnableWindow(installButton,TRUE);
         if(installed) {
-            SetWindowTextW(installButton,uninstalling ? Close[language] : Run[language]);
-            SetWindowTextW(cancelButton,Close[language]);
-            ShowWindow(cancelButton,uninstalling ? SW_HIDE : SW_SHOW);
-            EnableWindow(cancelButton,TRUE);
-            if (!uninstalling && l && !Launch(destination/L"Ferramentas"/L"SKP"/L"Configurar-SKP.cmd"))
-                SetWindowTextW(status,SkpSetupError[language]);
+            if (!uninstalling && l) {
+                skpPage=true;
+                ShowSetupPage(window);
+                SetWindowTextW(status,L"");
+                SetWindowTextW(cancelButton,SkipSdk[language]);
+                EnableWindow(cancelButton,TRUE);
+                SetFocus(sdkWebsite);
+            } else ShowInstalled(window,uninstalling ? Removed[language] : Done[language]);
         } else {
-            for(auto control : {combo,pathBox,browseButton,cancelButton,desktopLink,skpSetup}) EnableWindow(control,TRUE);
+            for(auto control : {combo,pathBox,browseButton,cancelButton,skpSetup,removeButton}) EnableWindow(control,TRUE);
+            EnableWindow(desktopLink,!repairing);
         }
+        return 0;
+    case SkpFinished:
+        busy=false;
+        SendMessageW(progress,PBM_SETMARQUEE,FALSE,0);
+        ShowWindow(progress,SW_HIDE);
+        EnableWindow(sdkWebsite,TRUE);
+        EnableWindow(sdkZip,TRUE);
+        EnableWindow(cancelButton,TRUE);
+        if (w==0) ShowInstalled(window,SdkReady[language]);
+        else if (w==2) ShowInstalled(window,SdkRestart[language]);
+        else SetWindowTextW(status,SdkFailed[language]);
         return 0;
     case WM_COMMAND:
         if (LOWORD(w)==101 && HIWORD(w)==CBN_SELCHANGE) {
@@ -425,26 +638,43 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
             ApplyLanguage();
             InvalidateRect(window,nullptr,FALSE);
         } else if (LOWORD(w)==102) {
-            IFileOpenDialog* picker=nullptr;
-            if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&picker)))) {
-                picker->SetOptions(FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM);
-                picker->SetTitle(Target[language]);
-                IShellItem* item=nullptr;
-                if (SUCCEEDED(picker->Show(window)) && SUCCEEDED(picker->GetResult(&item))) {
-                    PWSTR value=nullptr;
-                    if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&value))) {
-                        auto selected=fs::path(value);
-                        if (selected.filename()!=L"MagicObject Desktop") selected/=L"MagicObject Desktop";
-                        SetWindowTextW(pathBox,selected.c_str());
-                        CoTaskMemFree(value);
-                    }
-                    item->Release();
-                }
-                picker->Release();
+            auto selected=PickPath(window,true);
+            if (!selected.empty()) {
+                if (!ManagedInstallation(selected) && selected.filename()!=L"MagicObject Desktop") selected/=L"MagicObject Desktop";
+                ChooseDestination(window,selected.lexically_normal());
             }
-        } else if (LOWORD(w)==IDCANCEL) { if(!busy) DestroyWindow(window); }
+        } else if (LOWORD(w)==107 && skpPage && !busy) {
+            ShellExecuteW(window,L"open",L"https://extensions.sketchup.com/sketchup-sdk",nullptr,nullptr,SW_SHOWNORMAL);
+        } else if (LOWORD(w)==108 && skpPage && !busy) {
+            const auto zip=PickPath(window,false);
+            if (zip.empty()) {
+                SetWindowTextW(status,HasSkpReader(destination) ? SdkPreserved[language] : SdkSkipped[language]);
+                return 0;
+            }
+            busy=true;
+            for (auto control : {sdkWebsite,sdkZip,cancelButton}) EnableWindow(control,FALSE);
+            SetWindowTextW(status,SdkWorking[language]);
+            ShowWindow(progress,SW_SHOW);
+            SendMessageW(progress,PBM_SETMARQUEE,TRUE,30);
+            try {
+                std::thread([window,app=destination,zip] {
+                    DWORD result=1;
+                    try { result=ConfigureReader(app,zip); } catch (...) {}
+                    PostMessageW(window,SkpFinished,result,0);
+                }).detach();
+            } catch (...) { PostMessageW(window,SkpFinished,1,0); }
+        } else if (LOWORD(w)==109 && repairing && !busy && !installed) {
+            uninstalling=true;
+            ApplyLanguage();
+            ShowSetupPage(window);
+            SetWindowTextW(status,L"");
+            SetFocus(cancelButton);
+        } else if (LOWORD(w)==IDCANCEL) {
+            if(!busy && skpPage) ShowInstalled(window,HasSkpReader(destination) ? SdkPreserved[language] : SdkSkipped[language]);
+            else if(!busy) DestroyWindow(window);
+        }
         else if (LOWORD(w)==IDOK) {
-            if(busy) return 0;
+            if(busy || skpPage) return 0;
             if(installed) {
                 if (uninstalling || Launch(destination/AppFile)) DestroyWindow(window);
                 return 0;
@@ -452,12 +682,19 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l)
             if (!uninstalling) {
                 std::wstring text(GetWindowTextLengthW(pathBox)+1,L'\0');
                 text.resize(GetWindowTextW(pathBox,text.data(),static_cast<int>(text.size())));
-                destination=fs::path(text).lexically_normal();
+                const auto requested=fs::path(text).lexically_normal();
+                const bool managed=ManagedInstallation(requested);
+                if (requested!=destination && managed) {
+                    ChooseDestination(window,requested);
+                    return 0;
+                }
+                destination=requested;
+                repairing=managed;
             }
             const bool desktop=SendMessageW(desktopLink,BM_GETCHECK,0,0)==BST_CHECKED;
             const bool configureSkp=!uninstalling && SendMessageW(skpSetup,BM_GETCHECK,0,0)==BST_CHECKED;
             busy=true;
-            for(auto control : {combo,pathBox,browseButton,cancelButton,installButton,desktopLink,skpSetup}) EnableWindow(control,FALSE);
+            for(auto control : {combo,pathBox,browseButton,cancelButton,installButton,desktopLink,skpSetup,removeButton}) EnableWindow(control,FALSE);
             SetWindowTextW(status,uninstalling ? Remove[language] : Working[language]);
             ShowWindow(progress,SW_SHOW);
             SendMessageW(progress,PBM_SETMARQUEE,TRUE,30);
@@ -526,8 +763,10 @@ int WINAPI wWinMain(HINSTANCE module,HINSTANCE,PWSTR,int show)
             +L" --lang="+(tag=="es" ? L"es" : tag=="en" ? L"en" : L"pt")+(quiet ? L" --quiet" : L"");
         return Launch(temp,flags,quiet ? SW_HIDE : SW_SHOWNORMAL) ? 0 : 1;
     }
-    uninstalling=!removal.empty() && modulePath.filename().wstring().rfind(L"MagicObject-uninstall-",0)==0;
+    const bool transientUninstaller=!removal.empty() && modulePath.filename().wstring().rfind(L"MagicObject-uninstall-",0)==0;
+    uninstalling=transientUninstaller;
     if (uninstalling) destination=removal.lexically_normal();
+    else if (!quiet && !dir.empty()) destination=dir.lexically_normal();
     if (quiet) {
         const bool result=uninstalling ? Uninstall(destination) : Deploy(dir.lexically_normal(),false,false,portable);
         if (result && startApp && !uninstalling) Launch(dir/AppFile);
@@ -548,7 +787,7 @@ int WINAPI wWinMain(HINSTANCE module,HINSTANCE,PWSTR,int show)
     cls.lpszClassName=L"MagicObjectSetup";
     RegisterClassW(&cls);
     HWND window=CreateWindowExW(WS_EX_DLGMODALFRAME,cls.lpszClassName,Title,
-        WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,680,478,nullptr,nullptr,instance,nullptr);
+        WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,680,560,nullptr,nullptr,instance,nullptr);
     if (!window) { CoUninitialize(); return 1; }
     ShowWindow(window,show);
     MSG msg{};
@@ -559,6 +798,6 @@ int WINAPI wWinMain(HINSTANCE module,HINSTANCE,PWSTR,int show)
         }
     }
     CoUninitialize();
-    if (uninstalling) MoveFileExW(modulePath.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
+    if (transientUninstaller) MoveFileExW(modulePath.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
     return 0;
 }

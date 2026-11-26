@@ -39,11 +39,11 @@ Export to DXF for CAD review. For Archicad libraries, complete the metadata and 
 The installer sets up the reader. You supply the official Trimble ZIP under the SDK terms. Installing SketchUp alone does not configure direct import.
 
 1. Download the **Windows x64 ZIP** from the [SketchUp Desktop SDK page](https://extensions.sketchup.com/sketchup-sdk). Sign in and accept the SDK terms if prompted. Keep the ZIP as downloaded.
-2. In MagicObject Setup, select **Set up SKP import after installation**. When the setup helper opens, select the ZIP.
-3. The helper checks for the x64 Microsoft C++ tools and Windows SDK. It downloads and starts the official Microsoft installer when they are missing. Approve the installation if Windows prompts you. If a restart is required, restart and run the helper again.
+2. Install MagicObject. If you select **Set up SKP import after installation**, the next screen offers **Open Trimble website**, **Select ZIP…** and **Skip SKP**. The script only runs after the app has been installed and the ZIP has been selected. If you skip, Setup reports the reader status.
+3. This reader is experimental. Allow internet access and roughly 30 seconds to two minutes for the local build. The script reuses the x64 C++ compiler and Windows SDK if available. Otherwise, it requests just those components from the official Microsoft installer. Allow about 2 GB or more and extra time for the download and installation. Approve the installation if Windows prompts you. If a restart is required, restart and run the helper again.
 4. When the helper displays **SKP is ready**, open MagicObject, click **Open model** and select the SKP file.
 
-For an existing or portable installation, double-click **Ferramentas → SKP → Configurar-SKP.cmd** in the program folder. From Command Prompt in that folder, you can also pass the ZIP directly:
+For an existing or portable installation, double-click **Ferramentas → SKP → Configurar-SKP.cmd** in the program folder. You can also try to open the SKP in the app and accept the experimental setup prompt. Open the file again after setup finishes. From Command Prompt in that folder, you can also pass the ZIP directly:
 
 ~~~cmd
 "Ferramentas\SKP\Configurar-SKP.cmd" -SdkZip "C:\Downloads\SketchUp-SDK-Windows.zip"
@@ -54,3 +54,4 @@ For an existing or portable installation, double-click **Ferramentas → SKP →
 ## Bring in a SketchUp model as DAE
 
 In SketchUp, open the model and use **File → Export → 3D Model**. Select **COLLADA File (.dae)** when available. Open the DAE in MagicObject and keep the exported texture folder beside it. [Official COLLADA export steps](https://help.sketchup.com/en/sketchup/importing-and-exporting-collada-files)
+

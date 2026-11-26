@@ -20,6 +20,6 @@ void SetDialogTheme(HWND dialog, bool dark);
 bool DialogDark(HWND dialog);
 bool OwnerDark(HWND owner);
 INT_PTR DialogPalette(HWND dialog,UINT message,WPARAM w,LPARAM l);
-void DialogButton(const DRAWITEMSTRUCT& item,bool dark,Icon icon=Icon::None,bool active=false);
+void DialogButton(const DRAWITEMSTRUCT& item,bool dark,Icon icon=Icon::None,bool active=false,COLORREF background=CLR_INVALID);
 void Glass(HDC dc, RECT area, COLORREF base, COLORREF edge, float radius, bool lifted = false, bool focused = false);
 }

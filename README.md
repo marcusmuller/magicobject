@@ -32,6 +32,10 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUISITOS.md) antes de escolher o formato.
 
+## SketchUp (SKP experimental)
+
+Após instalar o MagicObject, use Ferramentas → SKP → Configurar-SKP.cmd ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIA.md#abrir-skp-direto)
+
 ## Ajude a manter o MagicObject
 
 O MagicObject é grátis e de código aberto. As doações ajudam a pagar o tempo de manutenção, os testes com versões diferentes dos programas de arquitetura e a melhoria da documentação. Se ele economizou algumas horas no seu trabalho e cabe no seu orçamento, considere contribuir com o valor que fizer sentido para você. Compartilhar um exemplo que possa ser reproduzido, traduzir a interface ou enviar uma correção também ajuda.
@@ -39,4 +43,5 @@ O MagicObject é grátis e de código aberto. As doações ajudam a pagar o temp
 [Doações no Brasil e no exterior](SUPPORT.md) · [Como contribuir](CONTRIBUTING.md) · [Relatar um problema](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
 A interface está em português, inglês e espanhol. O código próprio é licenciado sob [GPL-3.0-only](LICENSE). Dependências, amostras e marca têm [avisos próprios](NOTICE.md).
+
 
