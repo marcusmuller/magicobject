@@ -8,7 +8,7 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 ![Editor do MagicObject com um banco nos painéis de comparação 3D](docs/media/editor.webp)
 
-> **Lançamento da beta em 8 de dezembro de 2026, às 10h em São Paulo (13h UTC).** A documentação e o banco de exemplo já estão disponíveis. Se o projeto interessar, clique em **Star** no topo do repositório. O código do app e os instaladores chegam na data de lançamento.
+> **Lançamento da v0.1.7-beta em 8 de dezembro de 2026, às 10h em São Paulo (13h UTC).** A documentação e o banco de exemplo já estão disponíveis. Se o projeto interessar, clique em **Star** no topo do repositório. O código do app e os instaladores chegam na data de lançamento.
 
 ## O que você pode fazer
 
@@ -29,6 +29,19 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 ![Órbita automática em torno do modelo na viewport](docs/media/auto-orbita.gif)
 
 [Galeria e tutoriais](docs/GUIA.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUISITOS.md) · [Compilar](docs/BUILD.md)
+
+## Atualizações
+
+Ao iniciar, o MagicObject consulta os lançamentos públicos do GitHub. Quando encontra uma versão mais nova com instalador compatível, o rodapé mostra **Atualização disponível**. Abra o aviso para ler as novidades e escolha **Atualizar**, **Pular essa versão** ou **Lembre-me mais tarde**.
+
+Se você baixar um instalador mais novo manualmente, ele reconhece a instalação registrada no Windows e oferece **Atualizar** ou **Cancelar**. Ao executar o instalador da mesma versão, você pode reparar ou remover a instalação.
+
+
+## Atualizações
+
+Ao iniciar, o MagicObject consulta os lançamentos públicos do GitHub. Quando encontra uma versão mais nova com instalador compatível, o rodapé mostra **Atualização disponível**. Abra o aviso para ler as novidades e escolha **Atualizar**, **Pular essa versão** ou **Lembre-me mais tarde**.
+
+Se você baixar um instalador mais novo manualmente, ele reconhece a instalação registrada no Windows e oferece **Atualizar** ou **Cancelar**. Ao executar o instalador da mesma versão, você pode reparar ou remover a instalação.
 
 ## Pré-requisitos
 
