@@ -312,9 +312,9 @@ UI_STRING(L"Tipo de linha em corte", L"Section line type", L"Tipo de línea en s
 UI_STRING(L"Atualização disponível", L"Update available", L"Actualización disponible")
 UI_STRING(L"Novidades desta versão", L"What's new", L"Novedades de esta versión")
 UI_STRING(L"Continuar", L"Continue", L"Continuar")
-UI_STRING(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n• Contornos 2D mais contínuos e novas ferramentas de desenho.\n\n• Logo da autoria sem recorte na apresentação do objeto Archicad.",
-          L"• Smoother orbiting in Clay, X-ray, and UV editing.\n\n• Cleaner 2D contours and new drawing tools.\n\n• Author logos fit the Archicad object presentation without cropping.",
-          L"• Órbita más fluida en Clay, Rayos X y edición UV.\n\n• Contornos 2D más continuos y nuevas herramientas de dibujo.\n\n• Logotipo de autoría sin recortes en la presentación del objeto Archicad.")
+UI_STRING(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n• Galeria Clay com 18 estilos e troca ao vivo na viewport.\n\n• Contornos 2D mais contínuos e novas ferramentas de desenho.",
+          L"• Smoother orbiting in Clay, X-ray, and UV editing.\n\n• Clay gallery with 18 styles and live viewport updates.\n\n• Cleaner 2D contours and new drawing tools.",
+          L"• Órbita más fluida en Clay, Rayos X y edición UV.\n\n• Galería Clay con 18 estilos y cambios en directo en la vista 3D.\n\n• Contornos 2D más continuos y nuevas herramientas de dibujo.")
 UI_STRING(L"Baixando atualização…", L"Downloading update…", L"Descargando actualización…")
 UI_STRING(L"Esta versão não inclui notas.", L"This release has no notes.", L"Esta versión no incluye notas.")
 UI_STRING(L"Pular essa versão", L"Skip this version", L"Omitir esta versión")
@@ -327,6 +327,19 @@ UI_STRING(L"Iniciar ou pausar a órbita automática em perspectiva", L"Start or 
 UI_STRING(L"Sugestões para a biblioteca", L"Library name suggestions", L"Sugerencias para la biblioteca")
 UI_STRING(L"triângulos na origem", L"source triangles", L"triángulos de origen")
 UI_STRING(L"Doar", L"Donate", L"Donar")
+UI_STRING(L"Opções", L"Options", L"Opciones")
+UI_STRING(L"Buscar atualizações", L"Check for updates", L"Buscar actualizaciones")
+UI_STRING(L"Sair", L"Exit", L"Salir")
+UI_STRING(L"Ajuda", L"Help", L"Ayuda")
+UI_STRING(L"Sobre", L"About", L"Acerca de")
+UI_STRING(L"Sobre o MagicObject", L"About MagicObject", L"Acerca de MagicObject")
+UI_STRING(L"Plataforma", L"Platform", L"Plataforma")
+UI_STRING(L"Renderização", L"Rendering", L"Renderizado")
+UI_STRING(L"Desenvolvimento", L"Development", L"Desarrollo")
+UI_STRING(L"Licença", L"License", L"Licencia")
+UI_STRING(L"Buscando…", L"Checking…", L"Buscando…")
+UI_STRING(L"Você já tem a versão mais recente.", L"You already have the latest version.", L"Ya tienes la última versión.")
+UI_STRING(L"Não foi possível consultar o GitHub.", L"Could not check GitHub.", L"No se pudo consultar GitHub.")
 UI_STRING(L"Linhas e formas", L"Lines and shapes", L"Líneas y formas")
 UI_STRING(L"Círculo", L"Circle", L"Círculo")
 UI_STRING(L"Elipse", L"Ellipse", L"Elipse")

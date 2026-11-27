@@ -221,7 +221,7 @@ std::string PictureSection(const std::vector<char>& png);
 
 std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::Surface>& surfaces,
     const std::string& guid,const std::string& logo,const std::string& symbols,const std::string& brand,
-    const std::string& presentationLogo,int presentationWidth,int presentationHeight)
+    const std::string& presentationLogo,int presentationWidth,int presentationHeight,const std::string& donationImage)
 {
     std::ostringstream xml;
     xml.imbue(std::locale::classic());
@@ -333,14 +333,22 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         out << "UI_PICT_BUTTON UI_LINK, \"\", \"" << brand << "\", " << x << ", " << y << ", " << extent << ", "
             << extent << ", 703, \"" << Utf8(desktop::Repository) << "\"\n";
     };
+    const auto donate=[&](std::ostringstream& out,int x,int y,int id,const std::string& label) {
+        out << "UI_BUTTON UI_LINK, \"" << label << "\", " << x << ", " << y << ", 100, 21, " << id
+            << ", \"" << Utf8(desktop::SupportPage) << "\"\n";
+    };
     std::ostringstream presentation;
     if (!brand.empty()) {
         presentation << "UI_PAGE 1, -1, \"Apresentação\"\n"
                         "UI_OUTFIELD \"Criado com\", 12, 48, 196, 19, 2\n"
                         "UI_SEPARATOR 220, 28, 220, 232\n";
         brandLine(presentation,70,76,80);
-        presentation << "UI_STYLE 2, 1\nUI_OUTFIELD \"MagicObject\", 12, 166, 196, 25, 2\nUI_STYLE 0, 0\n"
-                     << "UI_OUTFIELD \"" << Utf8(desktop::Version) << "\", 12, 194, 196, 19, 2\n";
+        presentation << "UI_STYLE 2, 1\nUI_OUTFIELD \"MagicObject\", 12, 162, 196, 23, 2\nUI_STYLE 0, 0\n"
+                     << "UI_OUTFIELD \"" << Utf8(desktop::Version) << "\", 12, 185, 196, 18, 2\n";
+        if (donationImage.empty()) donate(presentation,60,207,705,"Doar");
+        else presentation << "UI_PICT_BUTTON UI_LINK, \"\", \"" << donationImage << "\", "
+            << 110-desktop::DonateWidth/2 << ", 207, " << desktop::DonateWidth << ", " << desktop::DonateHeight
+            << ", 705, \"" << Utf8(desktop::SupportPage) << "\" UI_TOOLTIP \"Doar\"\n";
         if (!presentationLogo.empty()) {
             const auto w=presentationWidth,h=presentationHeight;
             presentation << (websiteUrl.empty() ? "UI_PICT " : "UI_PICT_BUTTON UI_LINK, \"\", ")
@@ -353,6 +361,7 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
     if (!brand.empty()) ui << "FILE_DEPENDENCE \"" << brand << "\"\n";
     if (!logo.empty()) ui << "FILE_DEPENDENCE \"" << logo << "\"\n";
     if (!presentationLogo.empty()) ui << "FILE_DEPENDENCE \"" << presentationLogo << "\"\n";
+    if (!donationImage.empty()) ui << "FILE_DEPENDENCE \"" << donationImage << "\"\n";
     std::istringstream settings(claro::SettingsScript(surfaces,size,symbols,true,presentation.str()));
     for (std::string line;std::getline(settings,line);) {
         if (line.rfind("UI_",0)==0) {
@@ -372,7 +381,8 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         ui << "UI_PAGE 20, -1, \"" << localized("Autoria") << "\"\n";
         if (!brand.empty()) {
             brandLine(ui,14,12,28);
-            ui << "UI_OUTFIELD \"" << localized("Criado com") << " MagicObject\", 51, 17, 250, 22\n";
+            ui << "UI_OUTFIELD \"" << localized("Criado com") << " MagicObject\", 51, 17, 187, 22\n";
+            donate(ui,246,15,706,localized("Doar"));
         }
         ui << "UI_STYLE 2, 1\nUI_OUTFIELD \"" << localized("Autoria do objeto")
            << "\", 14, 47, 260, 25\nUI_STYLE 0, 0\n";
@@ -1298,8 +1308,20 @@ void SaveLibraryObject(const fs::path& converter, const fs::path& destination, c
         if (png.empty()) throw std::runtime_error("Não foi possível gravar a marca do objeto.");
         Write(library/fs::u8path(brand),{png.data(),png.size()});
     }
+    std::string donationImage;
+    {
+        claro::Canvas button(desktop::DonateWidth,desktop::DonateHeight);
+        button.pixels=desktop::DonatePixels(desktop::Tr(L"Doar"));
+        if (!button.pixels.empty()) {
+            const auto png=claro::EncodeReferenceCanvas(button,true);
+            if (!png.empty()) {
+                donationImage="mo_"+suffix+"_doar.png";
+                Write(library/fs::u8path(donationImage),{png.data(),png.size()});
+            }
+        }
+    }
     Write(xml, ObjectXml(options,surfaces,fs::path(guid).u8string(),logo,symbols,brand,
-        presentationLogo,presentationWidth,presentationHeight));
+        presentationLogo,presentationWidth,presentationHeight,donationImage));
     const auto gsm = library / (destination.stem().wstring() + L".gsm");
     CompileObject(converter,xml,gsm,password,options.author.name,!password.empty());
     if (container) {
@@ -1313,7 +1335,7 @@ void SaveLibraryObject(const fs::path& converter, const fs::path& destination, c
     std::vector<fs::path> published;
     published.reserve(surfaces.size());
     try {
-        for (const auto& image : {symbols,logo,brand,presentationLogo}) {
+        for (const auto& image : {symbols,logo,brand,presentationLogo,donationImage}) {
             if (image.empty()) continue;
             const auto filename=fs::u8path(image);
             const auto target=destination.parent_path()/filename;

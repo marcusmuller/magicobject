@@ -15,6 +15,8 @@ enum class Icon {
 void DrawIcon(HDC dc, Icon icon, int x, int y, int size, bool inverse = false);
 void DrawMark(HDC dc, int x, int y, int size);
 std::vector<std::uint32_t> MarkPixels(int size);
+inline constexpr int DonateWidth=102, DonateHeight=24;
+std::vector<std::uint32_t> DonatePixels(const wchar_t* text);
 void DrawHero(HDC dc, RECT area, bool dark);
 void SetDialogTheme(HWND dialog, bool dark);
 bool DialogDark(HWND dialog);

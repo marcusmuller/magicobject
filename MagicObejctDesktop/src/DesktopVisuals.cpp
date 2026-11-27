@@ -109,27 +109,63 @@ void DrawMark(HDC dc, int x, int y, int size)
     PaintMark(g,x,y,size);
 }
 
-std::vector<std::uint32_t> MarkPixels(int size)
+template<class Paint>
+static std::vector<std::uint32_t> DrawPixels(int width,int height,Paint paint)
 {
     ULONG_PTR token{};
     const GdiplusStartupInput input;
     if (GdiplusStartup(&token,&input,nullptr)!=Ok) return {};
     struct Session { ULONG_PTR token; ~Session() { GdiplusShutdown(token); } } session{token};
-    Bitmap bitmap(size,size,PixelFormat32bppARGB);
+    Bitmap bitmap(width,height,PixelFormat32bppARGB);
     {
         Graphics canvas(&bitmap);
         canvas.Clear(Color(0,0,0,0));
-        PaintMark(canvas,0,0,size);
+        paint(canvas);
     }
     BitmapData data{};
-    const Rect box(0,0,size,size);
+    const Rect box(0,0,width,height);
     if (bitmap.LockBits(&box,ImageLockModeRead,PixelFormat32bppARGB,&data)!=Ok) return {};
-    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(size)*size);
-    for (int row=0;row<size;++row)
-        std::memcpy(pixels.data()+static_cast<std::size_t>(row)*size,
-            static_cast<const char*>(data.Scan0)+row*data.Stride,static_cast<std::size_t>(size)*4);
+    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(width)*height);
+    for (int row=0;row<height;++row)
+        std::memcpy(pixels.data()+static_cast<std::size_t>(row)*width,
+            static_cast<const char*>(data.Scan0)+row*data.Stride,static_cast<std::size_t>(width)*4);
     bitmap.UnlockBits(&data);
     return pixels;
+}
+
+std::vector<std::uint32_t> MarkPixels(int size)
+{
+    return DrawPixels(size,size,[size](Graphics& canvas){PaintMark(canvas,0,0,size);});
+}
+
+std::vector<std::uint32_t> DonatePixels(const wchar_t* text)
+{
+    return DrawPixels(DonateWidth,DonateHeight,[text](Graphics& canvas) {
+        canvas.SetSmoothingMode(SmoothingModeAntiAlias);
+        canvas.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        GraphicsPath shape;
+        const RectF bounds(1.f,1.f,DonateWidth-2.f,DonateHeight-2.f);
+        RoundedPath(shape,bounds,10.f);
+        LinearGradientBrush gold(bounds,Color(255,247,232,198),Color(255,225,203,157),LinearGradientModeVertical);
+        canvas.FillPath(&gold,&shape);
+        Pen border(Color(255,184,150,79),1.f);
+        canvas.DrawPath(&border,&shape);
+        FontFamily family(L"Segoe UI");
+        Font font(&family,11.f,FontStyleBold,UnitPixel);
+        StringFormat format(StringFormat::GenericTypographic());
+        RectF measured;
+        canvas.MeasureString(text,-1,&font,PointF(),&format,&measured);
+        const auto left=(DonateWidth-measured.Width-18.f)*.5f;
+        const SolidBrush ink(Color(255,39,32,22));
+        canvas.DrawString(text,-1,&font,PointF(left+19.f,5.f),&format,&ink);
+        GraphicsPath heart;
+        PaintPath(heart,symbols[static_cast<int>(Icon::Heart)].path);
+        canvas.TranslateTransform(left,5.f);
+        canvas.ScaleTransform(.59f,.59f);
+        Pen outline(Color(255,112,74,36),2.f);
+        outline.SetLineJoin(LineJoinRound);
+        canvas.DrawPath(&outline,&heart);
+    });
 }
 
 void DrawHero(HDC dc, RECT area, bool dark)

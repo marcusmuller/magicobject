@@ -171,16 +171,16 @@ const wchar_t* ToolName(int id)
 constexpr int EditPlanId = 212, DxfId = 213, UndoId = 214, RestorePlanId = 215, DeletePlanId = 216;
 constexpr int CropId = 217, ApplyCropId = 218, ResetCropId = 219, CameraId = 240, SliderId = 250;
 constexpr int SaveReferenceId=431, CaptureReferenceId=439, ProtectExportId=440, UpdateNoticeId=441, DonateId=442;
-constexpr int DonateHeaderMinWidth=960, DonateWidth=101;
+constexpr int DonateHeaderMinWidth=960, DonateWidth=101, OptionsId=449, MenuHeight=32;
 constexpr int TransformActionsId=443, ExportTexturesId=448, TransformActionsHeight=116;
 constexpr int ReferenceId = 256, RemoveReferenceId = 257, UseSelectionId = 258, UnitId = 259;
 constexpr int Footer = 58;
-constexpr int SidebarTop = 167;
+constexpr int SidebarTop = 167+MenuHeight;
 constexpr int ModeY = 249, NameY = 405, CropTrackY = 268, DimensionsY = 484, ModelPhotoY = 573;
 constexpr UINT DropFileMessage = WM_APP + 1;
 constexpr UINT_PTR PreviewTimer = 1, RegionTimer = 2, CameraTimer = 3, TextureTimer = 4, OrbitTimer = 5,
     TooltipTimer = 6, AssistantTimer = 7, ImportWaitTimer = 8, DrawingReviewTimer = 10, UpdateTimer=12;
-std::shared_future<std::optional<magic::ReleaseUpdate>> releaseLookup;
+std::shared_future<magic::UpdateCheck> releaseLookup;
 bool releaseDismissed=false;
 constexpr int EnlargeId = 260, FitSymbolId = 263;
 constexpr int DimensionId = 264, MeasureUnitId = 267, ProportionId = 268, FactorId = 269, ApplyFactorId = 270;
@@ -295,6 +295,8 @@ class Window {
     bool saving = false, savedCurrent = false;
     std::wstring saveStatus;
     HWND updateNotice=nullptr;
+    HWND optionsButton=nullptr;
+    std::future<magic::UpdateCheck> manualReleaseLookup;
     std::optional<magic::ReleaseUpdate> availableUpdate;
     std::future<std::filesystem::path> updaterDownload;
     Bounds bounds;
@@ -319,6 +321,7 @@ class Window {
     HWND rendering = nullptr, quality = nullptr, focusView = nullptr, inspectorScroll = nullptr, orbit = nullptr;
     enum class Appearance { Materials, Clay, Wire, XRay, XRayHidden };
     Appearance appearance = Appearance::Materials;
+    HWND clayGallery=nullptr;
     std::uint32_t clayRgb = 0xd6c9ba;
     int clayPreset=0;
     bool orbitEnabled = false;
@@ -1735,6 +1738,7 @@ class Window {
         if (imported || !parent)
             openProject=Control(L"BUTTON",desktop::Tr(L"Abrir projeto"),BS_OWNERDRAW,OpenProjectId,smallFont);
         donate=Control(L"BUTTON",desktop::Tr(L"Doar"),BS_OWNERDRAW,DonateId,bold);
+        optionsButton=Control(L"BUTTON",desktop::Tr(L"Opções"),BS_OWNERDRAW,OptionsId,bold);
         Tip(donate,desktop::Tr(L"Abrir a página de apoio no GitHub"));
         Tip(import,L"Abrir um modelo 3D");
         Tip(batch,L"Selecionar vários modelos para processar em fila");
@@ -2034,15 +2038,17 @@ class Window {
             MoveWindow(import, cardLeft+31, height/2 + 43, buttonWidth, 45, TRUE);
             MoveWindow(batch, cardLeft+42+buttonWidth, height/2 + 43, buttonWidth, 45, TRUE);
             if (openProject) MoveWindow(openProject,cardLeft+53+2*buttonWidth,height/2+43,buttonWidth,45,TRUE);
+            MoveWindow(optionsButton,22,2,112,MenuHeight-4,TRUE);
             MoveWindow(donate,width-cardLeft-24-DonateWidth,height/2-111,DonateWidth,34,TRUE);
             MoveWindow(updateNotice,cardLeft,height-44,166,31,TRUE);
             ShowWindow(updateNotice,availableUpdate ? SW_SHOWNA : SW_HIDE);
             MoveWindow(cancel, right - 96, height - 44, 96, 31, TRUE);
-            MoveWindow(themeButton,right-34,12,34,34,TRUE);
+            MoveWindow(themeButton,right-34,MenuHeight+12,34,34,TRUE);
             return;
         }
         previewBottom = focus3D && !enlarged ? body-73 :
-            std::clamp(148+(body-148)*56/100,226,std::max(226,body-(editing ? 220 : 186)));
+            std::clamp(148+MenuHeight+(body-148-MenuHeight)*56/100,226+MenuHeight,
+                std::max(226+MenuHeight,body-(editing ? 220 : 186)));
         planTop = previewBottom + 110;
         planBottom = body - (editing ? 56 : 14);
         const int photoTop=ModelPhotoY;
@@ -2175,28 +2181,28 @@ class Window {
         ShowWindow(textStyle, SW_HIDE);
         for (const auto button : drawingTools)
             ShowWindow(button, SW_HIDE);
-        view = {left, 149, split, previewBottom};
+        view = {left, 149+MenuHeight, split, previewBottom};
         planView = focus3D ? RECT{} : RECT{left, planTop, split, planBottom};
         const int photoY = photoTop + sidebarShift - scroll;
         photo = ModelPanel() ? RECT{rightPanel, photoY, rightPanel + 54, photoY + 54} : RECT{};
         for (int i=0; i<3; ++i) {
             const int tabWidth=(rightWidth-12)/3;
-            place(panelTabs[i], rightPanel+i*(tabWidth+6), 94, tabWidth, 30, 0, !transform && !cropOpen, false);
+            place(panelTabs[i], rightPanel+i*(tabWidth+6), 94+MenuHeight, tabWidth, 30, 0, !transform && !cropOpen, false);
         }
         const int tabHalf=(rightWidth-6)/2;
         const int secondaryWidth=rightWidth-12;
         const int assistantWidth=secondaryWidth*34/100,creditsWidth=secondaryWidth*30/100;
-        place(panelTabs[3],rightPanel,129,assistantWidth,29,0,!transform && !cropOpen,false);
-        place(panelTabs[4],rightPanel+assistantWidth+6,129,creditsWidth,29,0,!transform && !cropOpen,false);
-        place(panelTabs[5],rightPanel+assistantWidth+creditsWidth+12,129,
+        place(panelTabs[3],rightPanel,129+MenuHeight,assistantWidth,29,0,!transform && !cropOpen,false);
+        place(panelTabs[4],rightPanel+assistantWidth+6,129+MenuHeight,creditsWidth,29,0,!transform && !cropOpen,false);
+        place(panelTabs[5],rightPanel+assistantWidth+creditsWidth+12,129+MenuHeight,
             secondaryWidth-assistantWidth-creditsWidth,29,0,!transform && !cropOpen,false);
-        place(themeButton,right-36,18,36,36,0,true,false);
-        place(import,right-194,18,148,36,0,true,false);
-        place(batch,right-356,18,154,36,0,true,false);
-        place(openProject,right-493,18,129,36,0,!transform && !cropOpen,false);
-        place(focusView,split-126,109,126,29,0,!cropOpen && !transform,false);
-        place(antiAlias,split-165,109,32,29,0,true,false);
-        place(environment,split-203,109,32,29,0,true,false);
+        place(themeButton,right-36,18+MenuHeight,36,36,0,true,false);
+        place(import,right-194,18+MenuHeight,148,36,0,true,false);
+        place(batch,right-356,18+MenuHeight,154,36,0,true,false);
+        place(openProject,right-493,18+MenuHeight,129,36,0,!transform && !cropOpen,false);
+        place(focusView,split-126,109+MenuHeight,126,29,0,!cropOpen && !transform,false);
+        place(antiAlias,split-165,109+MenuHeight,32,29,0,true,false);
+        place(environment,split-203,109+MenuHeight,32,29,0,true,false);
         const int textureButtonWidth=(rightWidth-8)/2;
         place(mappingMaterialButton,rightPanel,MappingY+29,rightWidth,30,0,MappingPanel());
         place(mappingScope,rightPanel,MappingY+64,rightWidth,24,0,MappingPanel());
@@ -2205,7 +2211,7 @@ class Window {
         place(restoreTextures,rightPanel+textureButtonWidth+8,MappingToolsY()+30,textureButtonWidth,30,0,MappingPanel());
         place(exportTextures,right-111,MappingToolsY(),111,27,0,MappingPanel() && !uvDraft);
         for (int i = 0; i < 4; ++i) {
-            place(cameras[i],left+i*49,109,44,29,0,true,false);
+            place(cameras[i],left+i*49,109+MenuHeight,44,29,0,true,false);
         }
         const bool showTransform=!cropOpen && !transform;
         const bool narrowToolbar=split-left<635;
@@ -2275,8 +2281,8 @@ class Window {
         place(transformApply,right-152,actionY,152,31,0,transform.has_value());
         place(transformCancel,rightPanel,actionY,110,31,0,transform.has_value());
         const int cropWidth = appliedRegion ? 236 : 194;
-        place(crop,split-cropWidth,77,cropWidth,29,0,true,false);
-        place(orbit,split-cropWidth-133,77,125,29,0,!cropOpen && !transform,false);
+        place(crop,split-cropWidth,77+MenuHeight,cropWidth,29,0,true,false);
+        place(orbit,split-cropWidth-133,77+MenuHeight,125,29,0,!cropOpen && !transform,false);
         place(unit,rightPanel,DimensionsY+305,rightWidth,28,0,SizePanel());
         for (int i=0;i<3;++i) {
             const auto cell=(rightWidth-12)/3;
@@ -2366,9 +2372,10 @@ class Window {
             }
             placements.push_back({updateNotice,235,height-43,166,29,
                 availableUpdate.has_value() && footerRight>=403,std::nullopt});
+            placements.push_back({optionsButton,left,2,112,MenuHeight-4,true,std::nullopt});
             const bool header=width>=DonateHeaderMinWidth;
             const int donateX=header ? (320+right-493-DonateWidth)/2 : left;
-            placements.push_back({donate,donateX,header ? 18 : height-43,DonateWidth,header ? 36 : 29,true,std::nullopt});
+            placements.push_back({donate,donateX,header ? 18+MenuHeight : height-43,DonateWidth,header ? 36 : 29,true,std::nullopt});
         }
         if (!placements.empty()) {
             const auto focus=GetFocus();
@@ -3088,6 +3095,17 @@ class Window {
         if (!composited)
             FillRect(dc,&r,GetParent(draw.hwndItem)==uvPanelWindow ? surfaceBrush : background);
         const bool focused=(draw.itemState&ODS_FOCUS)!=0;
+        if (id==OptionsId) {
+            const bool active=focused || hoveredButton==draw.hwndItem || (draw.itemState&ODS_SELECTED)!=0;
+            const auto brush=CreateSolidBrush(active ? HeaderBackground : Paper);
+            FillRect(dc,&r,brush);
+            DeleteObject(brush);
+            wchar_t label[64]{};
+            GetWindowTextW(draw.hwndItem,label,64);
+            Text(dc,label,{r.left+10,r.top,r.right-24,r.bottom},normal,Ink);
+            desktop::DrawIcon(dc,desktop::Icon::Chevron,r.right-19,(r.top+r.bottom-12)/2,12);
+            return;
+        }
         const auto kind=GetWindowLongPtrW(draw.hwndItem,GWL_STYLE)&BS_TYPEMASK;
         if (kind==BS_AUTOCHECKBOX || kind==BS_CHECKBOX) {
             const bool on=SendMessageW(draw.hwndItem,BM_GETCHECK,0,0)==BST_CHECKED;
@@ -3209,7 +3227,8 @@ class Window {
                 GetWindowTextW(draw.hwndItem,label,90);
                 const auto color=id==DonateId ? RGB(29,27,23) :
                     (draw.itemState&ODS_DISABLED) ? Muted : tinted ? RGB(249,252,255) : Ink;
-                const bool dropdown=id==TransformMenuId || id==ReferenceAxisId || id==ReferenceUnitId || id==UnitId || id==MeasureUnitId || id==MappingMaterialId || id==OllamaTrayId;
+                const bool dropdown=id==TransformMenuId || id==ReferenceAxisId || id==ReferenceUnitId ||
+                    id==UnitId || id==MeasureUnitId || id==MappingMaterialId || id==OllamaTrayId || id==OptionsId;
                 auto font=cameraTab || viewTab || id==ResetId || id==QualityId || id==RendererId || dropdown ||
                     (id>=PanelId && id<PanelId+PanelCount) ? smallFont : bold;
                 SIZE size{};
@@ -4748,10 +4767,11 @@ class Window {
 
     static INT_PTR CALLBACK ClayGallery(HWND dialog,UINT message,WPARAM w,LPARAM l)
     {
-        constexpr int first=500,columns=6,rows=3;
-        constexpr int count=static_cast<int>(desktop::ClayPresets.size());
+        static constexpr int first=500,columns=3,rows=6;
+        static constexpr int count=static_cast<int>(desktop::ClayPresets.size());
         static_assert(count==columns*rows);
         if (message==WM_INITDIALOG) {
+            auto& owner=*reinterpret_cast<Window*>(l);
             desktop::SetDialogTheme(dialog,darkTheme);
             SetWindowTextW(dialog,desktop::Tr(L"Estilos Clay"));
             SetWindowLongPtrW(dialog,DWLP_USER,l);
@@ -4767,17 +4787,19 @@ class Window {
                     margin+(i/columns)*(height+gap),width,height,dialog,
                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(first+i)),GetModuleHandleW(nullptr),nullptr);
                 SendMessageW(button,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);
-                if (!focus || i==l) focus=button;
+                if (!focus || (owner.appearance==Appearance::Clay && i==owner.clayPreset)) focus=button;
             }
             SetFocus(focus);
             return FALSE;
         }
+        auto* owner=reinterpret_cast<Window*>(GetWindowLongPtrW(dialog,DWLP_USER));
+        if (!owner) return FALSE;
         if (message==WM_DRAWITEM && w>=first && w<first+count) {
             const auto& item=*reinterpret_cast<DRAWITEMSTRUCT*>(l);
             const int index=static_cast<int>(w)-first;
             const auto dc=item.hDC;
             auto area=item.rcItem;
-            const bool selected=index==GetWindowLongPtrW(dialog,DWLP_USER);
+            const bool selected=owner->appearance==Appearance::Clay && index==owner->clayPreset;
             const bool focused=(item.itemState&ODS_FOCUS)!=0;
             const auto body=darkTheme ? RGB(19,26,36) : RGB(236,243,250);
             SetDCBrushColor(dc,body);
@@ -4786,25 +4808,37 @@ class Window {
             const auto tile=darkTheme ? RGB(29,39,52) : RGB(251,253,255);
             desktop::Glass(dc,area,tile,selected || focused ? RGB(93,158,218) :
                 (darkTheme ? RGB(62,78,97) : RGB(195,211,227)),10.f,false,focused);
-            constexpr int size=64;
-            std::array<std::uint32_t,size*size> pixels;
-            const Vec3 light=Unit({-.55,.70,1}), toward{0,0,1};
-            const auto half=Unit(light+toward);
-            const auto rgbTile=(GetRValue(tile)<<16)|(GetGValue(tile)<<8)|GetBValue(tile);
-            for (int y=0;y<size;++y) {
-                for (int x=0;x<size;++x) {
-                    const double nx=(x+.5-size*.5)/(size*.46),ny=(size*.5-y-.5)/(size*.46);
-                    const double z2=1-nx*nx-ny*ny;
-                    pixels[y*size+x]=z2>0 ? desktop::ClayShade(desktop::ClayPresets[index],
-                        {nx,ny,std::sqrt(z2)},toward,light,half) : rgbTile;
+            static constexpr int size=192;
+            static const auto images=[] {
+                std::array<std::vector<std::uint32_t>,count> source{};
+                const auto module=GetModuleHandleW(nullptr);
+                const auto resource=FindResourceW(module,MAKEINTRESOURCEW(103),RT_RCDATA);
+                const auto block=resource ? LoadResource(module,resource) : nullptr;
+                const auto* bytes=static_cast<const char*>(block ? LockResource(block) : nullptr);
+                if (!bytes) return source;
+                const auto atlas=DecodeProjectImage({bytes,bytes+SizeofResource(module,resource)});
+                if (atlas.previewWidth!=columns*size || atlas.previewHeight!=rows*size) return source;
+                for (int style=0;style<count;++style) {
+                    auto& pixels=source[style];
+                    pixels.resize(size*size);
+                    for (int y=0;y<size;++y) {
+                        const auto at=(style/columns*size+y)*atlas.previewWidth+style%columns*size;
+                        std::copy_n(atlas.preview.data()+at,size,pixels.data()+y*size);
+                    }
                 }
-            }
+                return source;
+            }();
             const int side=std::max(8,std::min({size,static_cast<int>(area.right-area.left)-12,
-                static_cast<int>(area.bottom-area.top)-30}));
-            BITMAPINFO bitmap{};
-            bitmap.bmiHeader={sizeof(BITMAPINFOHEADER),size,-size,1,32,BI_RGB};
-            StretchDIBits(dc,(area.left+area.right-side)/2,area.top+4,side,side,
-                0,0,size,size,pixels.data(),&bitmap,DIB_RGB_COLORS,SRCCOPY);
+                static_cast<int>(area.bottom-area.top)-23}));
+            if (!images[index].empty()) {
+                Gdiplus::Bitmap image(size,size,size*4,PixelFormat32bppRGB,
+                    reinterpret_cast<BYTE*>(const_cast<std::uint32_t*>(images[index].data())));
+                Gdiplus::Graphics graphics(dc);
+                graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+                const Gdiplus::Rect destination((area.left+area.right-side)/2,area.top+4,side,side);
+                graphics.DrawImage(&image,destination,0,0,size,size,Gdiplus::UnitPixel);
+            }
             area.top+=side+4;
             InflateRect(&area,-3,0);
             SetBkMode(dc,TRANSPARENT);
@@ -4817,14 +4851,51 @@ class Window {
         }
         if (const auto styled=desktop::DialogPalette(dialog,message,w,l)) return styled;
         if (message==WM_CLOSE || (message==WM_COMMAND && LOWORD(w)==IDCANCEL)) {
-            EndDialog(dialog,0);
+            DestroyWindow(dialog);
             return TRUE;
         }
+        if (message==WM_NCDESTROY) owner->clayGallery=nullptr;
         if (message==WM_COMMAND && LOWORD(w)>=first && LOWORD(w)<first+count) {
-            EndDialog(dialog,LOWORD(w)-first+1);
+            owner->clayPreset=LOWORD(w)-first;
+            owner->clayRgb=desktop::ClayPresets[owner->clayPreset].color;
+            owner->appearance=Appearance::Clay;
+            owner->RefreshQualityAppearance();
             return TRUE;
         }
         return FALSE;
+    }
+
+    void ShowClayGallery()
+    {
+        if (clayGallery) {
+            SetActiveWindow(clayGallery);
+            return;
+        }
+        struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
+        const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_MODALFRAME,
+            WS_EX_TOOLWINDOW|WS_EX_CONTROLPARENT,0,0,0,222,330},0,0,0};
+        clayGallery=CreateDialogIndirectParamW(GetModuleHandleW(nullptr),&box.header,hwnd,ClayGallery,
+            reinterpret_cast<LPARAM>(this));
+        if (!clayGallery) return;
+        RECT owner{},gallery{};
+        GetWindowRect(hwnd,&owner);
+        GetWindowRect(clayGallery,&gallery);
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor);
+        const auto width=gallery.right-gallery.left,height=gallery.bottom-gallery.top;
+        const auto area=monitor.rcWork;
+        const auto x=owner.right+width+8<=area.right ? owner.right+8 : owner.right-width-20;
+        SetWindowPos(clayGallery,HWND_TOP,std::clamp(x,area.left,std::max(area.left,area.right-width)),
+            std::clamp(owner.top+70,area.top,std::max(area.top,area.bottom-height)),0,0,SWP_NOSIZE|SWP_SHOWWINDOW);
+    }
+
+    void RefreshQualityAppearance()
+    {
+        SetWindowTextW(quality,appearance==Appearance::Wire ? L"Wireframe" :
+            appearance==Appearance::Clay ? L"Clay" :
+            appearance==Appearance::XRay || appearance==Appearance::XRayHidden ? L"Raio X" : desktop::Tr(L"Qualidade"));
+        if (clayGallery) RedrawWindow(clayGallery,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+        Redraw();
     }
 
     void QualityMenu()
@@ -4866,15 +4937,8 @@ class Window {
         else if (choice==6 || choice==7)
             appearance=choice==6 ? Appearance::XRay : Appearance::XRayHidden;
         else if (choice==10) {
-            struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
-            const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_MODALFRAME|DS_CENTER,0,0,0,0,318,158},0,0,0};
-            const auto result=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&box.header,hwnd,ClayGallery,
-                appearance==Appearance::Clay ? clayPreset : -1);
-            if (result<=0)
-                return;
-            clayPreset=static_cast<int>(result-1);
-            clayRgb=desktop::ClayPresets[clayPreset].color;
-            appearance=Appearance::Clay;
+            ShowClayGallery();
+            return;
         } else {
             static COLORREF custom[16]{};
             CHOOSECOLORW picker{sizeof(picker)};
@@ -4888,10 +4952,7 @@ class Window {
             clayRgb=(GetRValue(picker.rgbResult)<<16)|(GetGValue(picker.rgbResult)<<8)|GetBValue(picker.rgbResult);
             appearance=Appearance::Clay;
         }
-        SetWindowTextW(quality,appearance==Appearance::Wire ? L"Wireframe" :
-            appearance==Appearance::Clay ? L"Clay" :
-            appearance==Appearance::XRay || appearance==Appearance::XRayHidden ? L"Raio X" : desktop::Tr(L"Qualidade"));
-        Redraw();
+        RefreshQualityAppearance();
     }
 
     void SetOrbit(bool enabled)
@@ -5886,6 +5947,14 @@ class Window {
         };
         const RECT full{0,0,width,height};
         FillRect(dc,&full,background);
+        if (!enlarged) {
+            const RECT menuBar{0,0,width,MenuHeight-1};
+            FillRect(dc,&menuBar,surfaceBrush);
+            const RECT divider{0,MenuHeight-1,width,MenuHeight};
+            const auto brush=CreateSolidBrush(Border);
+            FillRect(dc,&divider,brush);
+            DeleteObject(brush);
+        }
         if (empty) {
             const int y = height / 2;
             const auto left=std::max(30,width/2-350);
@@ -5935,21 +6004,22 @@ class Window {
             const auto offset = x >= rightPanel ? scroll - sidebarShift : 0;
             Text(dc, std::move(text), {x, top - offset, right, bottom - offset}, font, color);
         };
-        const RECT commandBar{0,0,width,72};
+        const RECT commandBar{0,MenuHeight,width,72+MenuHeight};
         const auto headerBrush=CreateSolidBrush(HeaderBackground);
         FillRect(dc,&commandBar,headerBrush);
         DeleteObject(headerBrush);
-        desktop::DrawMark(dc,22,16,39);
-        Text(dc,L"MagicObject Desktop",{75,9,width-348,40},bold,HeaderText);
-        Text(dc,desktop::Version,{236,10,315,40},smallFont,HeaderMuted);
+        desktop::DrawMark(dc,22,16+MenuHeight,39);
+        Text(dc,L"MagicObject Desktop",{75,9+MenuHeight,width-348,40+MenuHeight},bold,HeaderText);
+        Text(dc,desktop::Version,{236,10+MenuHeight,315,40+MenuHeight},smallFont,HeaderMuted);
         const auto counter=output.fileBatch ? L"  ·  Fila " + Number(output.batchIndex) + L"/" +
             Number(output.batchTotal) : L"";
         const auto nextHeader=width>=DonateHeaderMinWidth ? donate : openProject ? openProject : batch;
-        Text(dc,sourceName+model.sourceExtension+counter,{75,38,ControlBounds(nextHeader).left-8,61},normal,HeaderMuted);
-        Text(dc,Split3D() ? desktop::Tr(L"Comparação 3D") : desktop::Tr(L"Prévia 3D"),{22,77,view.right-235,105},bold,Ink);
+        Text(dc,sourceName+model.sourceExtension+counter,{75,38+MenuHeight,ControlBounds(nextHeader).left-8,61+MenuHeight},normal,HeaderMuted);
+        Text(dc,Split3D() ? desktop::Tr(L"Comparação 3D") : desktop::Tr(L"Prévia 3D"),
+            {22,77+MenuHeight,view.right-235,105+MenuHeight},bold,Ink);
         if (!focus3D)
             Text(dc,desktop::Tr(L"Símbolos 2D"),{22,planTop-39,view.right-270,planTop-8},bold,Ink);
-        Box(dc,{rightPanel-12,82,width-22,height-Footer-10},Paper,Border,15);
+        Box(dc,{rightPanel-12,82+MenuHeight,width-22,height-Footer-10},Paper,Border,15);
         const auto count = preview.faces;
         const int sidebarClip = SaveDC(dc);
         IntersectClipRect(dc,rightPanel,SidebarTop,width,height-Footer-12);
@@ -8688,8 +8758,8 @@ class Window {
         magic::ReleaseUpdate release;
         release.tag=desktop::Version;
         release.notes=desktop::Tr(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n"
-            L"• Contornos 2D mais contínuos e novas ferramentas de desenho.\n\n"
-            L"• Logo da autoria sem recorte na apresentação do objeto Archicad.");
+            L"• Galeria Clay com 18 estilos e troca ao vivo na viewport.\n\n"
+            L"• Contornos 2D mais contínuos e novas ferramentas de desenho.");
         const ReleaseDialogData data{release,true};
         struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
         const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_MODALFRAME|DS_CENTER,
@@ -8725,6 +8795,192 @@ class Window {
         SetTimer(hwnd,UpdateTimer,180,nullptr);
     }
 
+    static HWND MenuDialogControl(HWND dialog,const wchar_t* type,const wchar_t* text,int id,DWORD style,
+                                  int x,int y,int width,int height)
+    {
+        const auto control=CreateWindowW(type,text,WS_CHILD|WS_VISIBLE|style,x,y,width,height,dialog,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
+        SendMessageW(control,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);
+        return control;
+    }
+
+    static LRESULT CALLBACK OptionsRow(HWND row,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR)
+    {
+        if (msg==WM_MOUSEMOVE && GetFocus()!=row) SetFocus(row);
+        if (msg==WM_NCDESTROY) RemoveWindowSubclass(row,OptionsRow,id);
+        return DefSubclassProc(row,msg,w,l);
+    }
+
+    static INT_PTR CALLBACK OptionsDialog(HWND dialog,UINT msg,WPARAM w,LPARAM l)
+    {
+        constexpr int first=101;
+        constexpr const wchar_t* labels[]{L"Buscar atualizações",L"Ajuda",L"Sobre",L"Sair"};
+        constexpr int count=static_cast<int>(std::size(labels));
+        if (msg==WM_INITDIALOG) {
+            desktop::SetDialogTheme(dialog,darkTheme);
+            const auto anchor=*reinterpret_cast<const RECT*>(l);
+            RECT bounds{},area{};
+            GetWindowRect(dialog,&bounds);
+            GetClientRect(dialog,&area);
+            MONITORINFO monitor{sizeof(monitor)};
+            GetMonitorInfoW(MonitorFromRect(&anchor,MONITOR_DEFAULTTONEAREST),&monitor);
+            const int height=bounds.bottom-bounds.top;
+            const auto y=anchor.bottom+height<=monitor.rcWork.bottom ? anchor.bottom+3 : anchor.top-height-3;
+            SetWindowPos(dialog,nullptr,anchor.left,y,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+            const int row=(area.bottom-18)/count;
+            for (int i=0;i<count;++i) {
+                const int top=5+i*row;
+                if (i==count-1)
+                    MenuDialogControl(dialog,L"STATIC",L"",0,SS_ETCHEDHORZ,9,top+3,area.right-18,1);
+                const auto item=MenuDialogControl(dialog,L"BUTTON",desktop::Tr(labels[i]),first+i,BS_OWNERDRAW|WS_TABSTOP,
+                    4,top+(i==count-1 ? 8 : 0),area.right-8,row);
+                SetWindowSubclass(item,OptionsRow,1,0);
+            }
+            return TRUE;
+        }
+        if (msg==WM_DRAWITEM && w>=first && w<first+count) {
+            const auto& item=*reinterpret_cast<const DRAWITEMSTRUCT*>(l);
+            const auto brush=CreateSolidBrush(item.itemState&(ODS_FOCUS|ODS_SELECTED) ? HeaderBackground : Paper);
+            FillRect(item.hDC,&item.rcItem,brush);
+            DeleteObject(brush);
+            auto rect=item.rcItem;
+            rect.left+=12;
+            const auto old=SelectObject(item.hDC,GetStockObject(DEFAULT_GUI_FONT));
+            SetBkMode(item.hDC,TRANSPARENT);
+            SetTextColor(item.hDC,Ink);
+            DrawTextW(item.hDC,desktop::Tr(labels[w-first]),-1,&rect,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+            SelectObject(item.hDC,old);
+            return TRUE;
+        }
+        if (msg==WM_ERASEBKGND) {
+            RECT area{};
+            GetClientRect(dialog,&area);
+            const auto brush=CreateSolidBrush(Paper);
+            FillRect(reinterpret_cast<HDC>(w),&area,brush);
+            DeleteObject(brush);
+            return TRUE;
+        }
+        if (const auto reply=desktop::DialogPalette(dialog,msg,w,l)) return reply;
+        const bool command=msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || (LOWORD(w)>=first && LOWORD(w)<first+count));
+        const bool dismissed=msg==WM_CLOSE || (msg==WM_ACTIVATE && LOWORD(w)==WA_INACTIVE);
+        if ((command || dismissed) && !GetWindowLongPtrW(dialog,DWLP_USER)) {
+            SetWindowLongPtrW(dialog,DWLP_USER,1);
+            EndDialog(dialog,command ? LOWORD(w) : IDCANCEL);
+            return TRUE;
+        }
+        return FALSE;
+    }
+
+    static INT_PTR CALLBACK AboutDialog(HWND dialog,UINT msg,WPARAM w,LPARAM l)
+    {
+        constexpr int website=101,support=102;
+        if (msg==WM_INITDIALOG) {
+            desktop::SetDialogTheme(dialog,darkTheme);
+            SetWindowTextW(dialog,desktop::Tr(L"Sobre o MagicObject"));
+            RECT area{};
+            GetClientRect(dialog,&area);
+            MenuDialogControl(dialog,L"STATIC",L"MagicObject Desktop",0,0,78,19,area.right-94,24);
+            MenuDialogControl(dialog,L"STATIC",desktop::Version,0,0,78,43,area.right-94,21);
+            constexpr const wchar_t* labels[]{L"Plataforma",L"Renderização",L"Desenvolvimento",L"Licença"};
+            constexpr const wchar_t* values[]{L"Windows x64",L"Direct3D 11 / CPU",L"Marcus Müller · 2026",L"GPL-3.0"};
+            for (int i=0;i<4;++i) {
+                MenuDialogControl(dialog,L"STATIC",desktop::Tr(labels[i]),0,0,20,86+24*i,125,20);
+                MenuDialogControl(dialog,L"STATIC",values[i],0,0,155,86+24*i,area.right-174,20);
+            }
+            MenuDialogControl(dialog,L"BUTTON",L"github.com/marcusmuller/magicobject",website,BS_OWNERDRAW|WS_TABSTOP,
+                20,187,area.right-40,29);
+            const int y=area.bottom-47;
+            MenuDialogControl(dialog,L"BUTTON",desktop::Tr(L"Doar"),support,BS_OWNERDRAW|WS_TABSTOP,20,y,110,30);
+            MenuDialogControl(dialog,L"BUTTON",desktop::Tr(L"Fechar"),IDCANCEL,BS_OWNERDRAW|WS_TABSTOP,area.right-124,y,104,30);
+            return TRUE;
+        }
+        if (msg==WM_PAINT) {
+            PAINTSTRUCT paint{};
+            const auto dc=BeginPaint(dialog,&paint);
+            desktop::DrawMark(dc,20,17,45);
+            EndPaint(dialog,&paint);
+            return TRUE;
+        }
+        if (msg==WM_DRAWITEM) {
+            const auto& item=*reinterpret_cast<const DRAWITEMSTRUCT*>(l);
+            if (w==support) {
+                auto rect=item.rcItem;
+                InflateRect(&rect,-1,-1);
+                desktop::Glass(item.hDC,rect,RGB(235,217,175),RGB(189,155,82),13.f);
+                desktop::DrawIcon(item.hDC,desktop::Icon::Heart,rect.left+19,(rect.top+rect.bottom-16)/2,16);
+                rect.left+=38;
+                SetBkMode(item.hDC,TRANSPARENT);
+                SetTextColor(item.hDC,RGB(29,27,23));
+                const auto old=SelectObject(item.hDC,GetStockObject(DEFAULT_GUI_FONT));
+                DrawTextW(item.hDC,desktop::Tr(L"Doar"),-1,&rect,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+                SelectObject(item.hDC,old);
+            } else desktop::DialogButton(item,darkTheme);
+            return TRUE;
+        }
+        if (const auto reply=desktop::DialogPalette(dialog,msg,w,l)) return reply;
+        if (msg==WM_COMMAND && (LOWORD(w)==website || LOWORD(w)==support)) {
+            ShellExecuteW(dialog,L"open",LOWORD(w)==support ? desktop::SupportPage : desktop::Repository,nullptr,nullptr,SW_SHOWNORMAL);
+            return TRUE;
+        }
+        if (msg==WM_CLOSE || (msg==WM_COMMAND && LOWORD(w)==IDCANCEL)) {
+            EndDialog(dialog,IDCANCEL);
+            return TRUE;
+        }
+        return FALSE;
+    }
+
+    void OpenOptions()
+    {
+        struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
+        const Template options{{WS_POPUP|WS_BORDER|WS_CLIPCHILDREN,0,0,0,0,156,100},0,0,0};
+        RECT anchor{};
+        GetWindowRect(optionsButton,&anchor);
+        const auto choice=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&options.header,hwnd,
+            OptionsDialog,reinterpret_cast<LPARAM>(&anchor));
+        if (choice==101 && !manualReleaseLookup.valid() && !updaterDownload.valid()) {
+            releaseDismissed=false;
+            SetWindowTextW(optionsButton,desktop::Tr(L"Buscando…"));
+            manualReleaseLookup=std::async(std::launch::async,magic::CheckForUpdate,false);
+            SetTimer(hwnd,UpdateTimer,180,nullptr);
+        } else if (choice==102) {
+            constexpr wchar_t guidePt[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIA.md";
+            constexpr wchar_t guideEn[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIDE.en.md";
+            ShellExecuteW(hwnd,L"open",std::wstring_view(desktop::LanguageTag())==L"pt" ? guidePt : guideEn,
+                nullptr,nullptr,SW_SHOWNORMAL);
+        } else if (choice==103) {
+            const Template about{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_CENTER|DS_MODALFRAME,
+                0,0,0,0,243,177},0,0,0};
+            DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&about.header,hwnd,AboutDialog,0);
+        } else if (choice==104) {
+            PostMessageW(hwnd,WM_CLOSE,0,0);
+        }
+    }
+
+    static INT_PTR CALLBACK UpdateStatusDialog(HWND dialog,UINT message,WPARAM w,LPARAM l)
+    {
+        if (message==WM_INITDIALOG) {
+            desktop::SetDialogTheme(dialog,darkTheme);
+            SetWindowTextW(dialog,desktop::Tr(L"Buscar atualizações"));
+            RECT area{};
+            GetClientRect(dialog,&area);
+            MenuDialogControl(dialog,L"STATIC",reinterpret_cast<const wchar_t*>(l),0,0,
+                16,16,area.right-32,42);
+            MenuDialogControl(dialog,L"BUTTON",desktop::Tr(L"Fechar"),IDCANCEL,BS_OWNERDRAW|WS_TABSTOP,
+                area.right-110,area.bottom-41,94,29);
+            return TRUE;
+        }
+        if (message==WM_DRAWITEM) {
+            desktop::DialogButton(*reinterpret_cast<const DRAWITEMSTRUCT*>(l),darkTheme);
+            return TRUE;
+        }
+        if (const auto reply=desktop::DialogPalette(dialog,message,w,l)) return reply;
+        if (message==WM_CLOSE || (message==WM_COMMAND && LOWORD(w)==IDCANCEL)) {
+            EndDialog(dialog,IDCANCEL);
+            return TRUE;
+        }
+        return FALSE;
+    }
+
     void PollRelease()
     {
         using namespace std::chrono_literals;
@@ -8752,10 +9008,30 @@ class Window {
             }
             return;
         }
+        if (manualReleaseLookup.valid()) {
+            if (manualReleaseLookup.wait_for(0ms)!=std::future_status::ready) return;
+            KillTimer(hwnd,UpdateTimer);
+            const auto result=manualReleaseLookup.get();
+            SetWindowTextW(optionsButton,desktop::Tr(L"Opções"));
+            availableUpdate=result.update;
+            Layout();
+            if (availableUpdate) ShowRelease();
+            else {
+                struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
+                const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME|DS_CENTER,0,0,0,0,209,61},0,0,0};
+                const auto message=desktop::Tr(result.reachedGitHub ? L"Você já tem a versão mais recente." :
+                    L"Não foi possível consultar o GitHub.");
+                DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&box.header,hwnd,UpdateStatusDialog,
+                    reinterpret_cast<LPARAM>(message));
+            }
+            return;
+        }
         if (!releaseLookup.valid() || releaseLookup.wait_for(0ms)!=std::future_status::ready) return;
         KillTimer(hwnd,UpdateTimer);
-        if (!releaseDismissed) availableUpdate=releaseLookup.get();
-        if (availableUpdate) Layout();
+        if (const auto result=releaseLookup.get();!releaseDismissed && result.update) {
+            availableUpdate=result.update;
+            Layout();
+        }
     }
 
     void HandleDrop(const std::filesystem::path& file)
@@ -8843,7 +9119,7 @@ class Window {
             return 0;
         case WM_CREATE:
             CreateControls();
-            if (!releaseLookup.valid()) releaseLookup=std::async(std::launch::async,magic::CheckForUpdate).share();
+            if (!releaseLookup.valid()) releaseLookup=std::async(std::launch::async,magic::CheckForUpdate,true).share();
             SetTimer(hwnd,UpdateTimer,240,nullptr);
             RefreshTextureButton();
             if (!empty)
@@ -8888,7 +9164,7 @@ class Window {
             return 0;
         case WM_GETMINMAXINFO: {
             auto& size = *reinterpret_cast<MINMAXINFO*>(l);
-            size.ptMinTrackSize = {760, empty ? 485 : 540};
+            size.ptMinTrackSize = {760, empty ? 485 : 540+MenuHeight};
             return 0;
         }
         case WM_ERASEBKGND:
@@ -8922,6 +9198,10 @@ class Window {
             SetTextColor(reinterpret_cast<HDC>(w), reinterpret_cast<HWND>(l)==toolLabel ? Accent : Ink);
             return reinterpret_cast<LRESULT>(background);
         case WM_COMMAND: {
+            if (LOWORD(w)==OptionsId && HIWORD(w)==BN_CLICKED) {
+                OpenOptions();
+                return 0;
+            }
             if (LOWORD(w)==DonateId && HIWORD(w)==BN_CLICKED) {
                 ShellExecuteW(hwnd,L"open",desktop::SupportPage,nullptr,nullptr,SW_SHOWNORMAL);
                 return 0;
@@ -9961,6 +10241,8 @@ public:
                         PostQuitMessage(static_cast<int>(msg.wParam));
                     break;
                 }
+                if (clayGallery && (msg.hwnd==clayGallery || IsChild(clayGallery,msg.hwnd)) &&
+                        IsDialogMessageW(clayGallery,&msg)) continue;
                 if (msg.message==WM_KEYDOWN && (msg.wParam==VK_TAB || msg.wParam==VK_SPACE ||
                     (msg.wParam>=VK_LEFT && msg.wParam<=VK_DOWN))) {
                     SetKeyboardFocus(true);

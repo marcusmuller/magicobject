@@ -713,6 +713,79 @@ void Canvas::Draw(Projected a, Projected b, Projected c, int owner, std::uint32_
     }
 }
 
+// Recover edges between separately visible layers inside the same component.
+static void AppendDepthContours(const Canvas& depth,const Bounds& bounds,double scale,std::vector<Line>& lines)
+{
+    using namespace Clipper2Lib;
+    const int width=depth.width,height=depth.height;
+    const auto index=[width](int x,int y){return y*width+x;};
+    std::vector<unsigned char> ink(width*height),edges(width*height);
+    const auto screen=[&](Point2 p) {
+        return Point2{2+(p.x-bounds.low.x)*scale,2+(p.y-bounds.low.y)*scale};
+    };
+    for (const auto& line:lines) {
+        const auto a=screen(line.a),b=screen(line.b);
+        const int steps=std::max(1,int(std::ceil(std::max(std::abs(b.x-a.x),std::abs(b.y-a.y)))));
+        for (int i=0;i<=steps;++i) {
+            const auto t=double(i)/steps;
+            const int x=int(std::floor(a.x+(b.x-a.x)*t)),y=int(std::floor(a.y+(b.y-a.y)*t));
+            for (int v=std::max(0,y-2);v<std::min(height,y+2);++v)
+                for (int u=std::max(0,x-2);u<std::min(width,x+2);++u) ink[index(u,v)]=1;
+        }
+    }
+    constexpr std::array<int,4> dx{1,0,-1,0},dy{0,1,0,-1};
+    constexpr std::array<unsigned char,4> bit{1,2,4,8};
+    const auto add=[&](int x,int y,int direction) {
+        edges[index(x,y)]|=bit[direction];
+        edges[index(x+dx[direction],y+dy[direction])]|=bit[(direction+2)%4];
+    };
+    const auto jump=[&](int here,int stride) {
+        const int owner=depth.owners[here];
+        if (owner<0 || ink[here] || ink[here+stride] || depth.owners[here+stride]!=owner ||
+                depth.owners[here-stride]!=owner || depth.owners[here+stride*2]!=owner) return false;
+        const auto near=depth.depths[here],far=depth.depths[here+stride];
+        const auto amount=std::abs(near-far);
+        return amount*scale>=3.4 &&
+            std::max(std::abs(depth.depths[here-stride]-near),std::abs(depth.depths[here+stride*2]-far))<amount*.48;
+    };
+    for (int y=2;y<height-3;++y) for (int x=2;x<width-3;++x) {
+        const int at=index(x,y);
+        if (jump(at,1)) add(x+1,y,1);
+        if (jump(at,width)) add(x,y+1,0);
+    }
+    const auto trace=[&](int x,int y) {
+        Path64 path{{x,y}};
+        const auto start=index(x,y);
+        int at=start;
+        while (edges[at]) {
+            const auto direction=static_cast<int>(std::find_if(bit.begin(),bit.end(),
+                [&](auto flag){return edges[at]&flag;})-bit.begin());
+            edges[at]&=~bit[direction];
+            x+=dx[direction];
+            y+=dy[direction];
+            at=index(x,y);
+            edges[at]&=~bit[(direction+2)%4];
+            path.emplace_back(x,y);
+            if (at==start || (edges[at]&(edges[at]-1))) break;
+        }
+        if (path.size()<10) return;
+        const bool closed=path.front()==path.back();
+        auto clean=RamerDouglasPeucker(path,.74);
+        const auto point=[&](Point64 cell) {
+            return Point2{bounds.low.x+(cell.x-2)/scale,bounds.low.y+(cell.y-2)/scale};
+        };
+        for (std::size_t i=1;i<clean.size();++i)
+            lines.push_back({point(clean[i-1]),point(clean[i])});
+        if (closed && clean.size()>2 && clean.front()!=clean.back()) lines.push_back({point(clean.back()),point(clean.front())});
+    };
+    for (int y=2;y<height-2;++y) for (int x=2;x<width-2;++x) {
+        const auto active=edges[index(x,y)];
+        if (active && !(active&(active-1))) trace(x,y);
+    }
+    for (int y=2;y<height-2;++y) for (int x=2;x<width-2;++x)
+        while (edges[index(x,y)]) trace(x,y);
+}
+
 static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhouette, std::vector<FillPolygon>* fill,
     bool refined,Symbol projection)
 {
@@ -834,7 +907,7 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
         for (std::size_t j = 0; j < ring.size(); ++j)
             result.push_back({decode(ring[j]), decode(ring[(j + 1) % ring.size()])});
     }
-    if (silhouette || parts.size() < 2)
+    if (silhouette)
         return result;
 
     const auto coveredByModel=[&](double x,double y) {
@@ -876,7 +949,7 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
                 const auto dx=double(start.x-end.x),dy=double(start.y-end.y);
                 const auto distance=std::hypot(dx,dy);
                 const auto pixels=distance*quantum*scale;
-                if (pixels>11.) return false;
+                if (pixels>14.) return false;
                 const auto aligns=[&](Point64 a,Point64 b) {
                     const auto x=double(b.x-a.x),y=double(b.y-a.y);
                     return x*dx+y*dy>=.94*distance*std::hypot(x,y);
@@ -956,6 +1029,7 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
             }
         }
     }
+    AppendDepthContours(top,bounds,scale,result);
     return result;
 }
 

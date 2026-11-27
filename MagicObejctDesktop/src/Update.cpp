@@ -83,7 +83,7 @@ std::optional<ReleaseUpdate> ParseRelease(const rapidjson::Value& release)
 }
 }
 
-std::optional<ReleaseUpdate> CheckForUpdate()
+UpdateCheck CheckForUpdate(bool respectDeferrals)
 {
     try {
         const auto body=Get(L"api.github.com",L"/repos/marcusmuller/magicobject/releases?per_page=20",2*1024*1024,true);
@@ -104,9 +104,9 @@ std::optional<ReleaseUpdate> CheckForUpdate()
             if (auto update=ParseRelease(record);update &&
                 (!latest || desktop::VersionOf(update->tag)>desktop::VersionOf(latest->tag)))
                 latest=std::move(update);
-        if (latest && (latest->tag==skipped || (latest->tag==deferred && until>static_cast<ULONGLONG>(now))))
-            return {};
-        return latest;
+        if (respectDeferrals && latest && (latest->tag==skipped ||
+                (latest->tag==deferred && until>static_cast<ULONGLONG>(now)))) latest.reset();
+        return {std::move(latest),true};
     } catch (...) {
         return {};
     }

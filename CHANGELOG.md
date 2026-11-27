@@ -2,11 +2,10 @@
 
 ## v0.1.8-beta
 
-- Órbita mais fluida em Clay e nos dois modos de Raio X. O Direct3D calcula a iluminação e as arestas no modo GPU. Em CPU, o app reaproveita a vista parada e desenha as arestas em paralelo.
-- A edição UV responde melhor em modelos pesados e recupera a aceleração ao voltar de CPU para GPU ou Automático.
-- Contornos 2D mais contínuos com preservação dos vãos. O editor ampliado ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando.
-- A logo da autoria mantém a proporção na apresentação dos objetos Archicad e abre o site cadastrado.
-- As notas aparecem na primeira abertura, uma vez por perfil do Windows.
+- Órbita mais fluida em Clay, nos dois modos de Raio X e na edição UV de modelos pesados.
+- Galeria Clay flutuante com 18 estilos, prévias renderizadas em estúdio e troca ao vivo na viewport.
+- Contornos 2D mais contínuos, com preservação dos vãos. O editor ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando ativo.
+- Menu Opções no topo para buscar atualizações, abrir a ajuda, consultar a versão e sair. O botão Doar fica no cabeçalho.
 
 ## v0.1.7-beta
 
