@@ -220,7 +220,8 @@ void SaveSymbolSheet(const fs::path& file,const claro::Symbols& symbols)
 std::string PictureSection(const std::vector<char>& png);
 
 std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::Surface>& surfaces,
-    const std::string& guid,const std::string& logo,const std::string& symbols,const std::string& brand={})
+    const std::string& guid,const std::string& logo,const std::string& symbols,const std::string& brand,
+    const std::string& presentationLogo,int presentationWidth,int presentationHeight)
 {
     std::ostringstream xml;
     xml.imbue(std::locale::classic());
@@ -327,6 +328,7 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         return url;
     };
     const auto productUrl=webAddress(options.author.productLink);
+    const auto websiteUrl=webAddress(options.author.website);
     const auto brandLine=[&](std::ostringstream& out,int x,int y,int extent) {
         out << "UI_PICT_BUTTON UI_LINK, \"\", \"" << brand << "\", " << x << ", " << y << ", " << extent << ", "
             << extent << ", 703, \"" << Utf8(desktop::Repository) << "\"\n";
@@ -339,20 +341,18 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         brandLine(presentation,70,76,80);
         presentation << "UI_STYLE 2, 1\nUI_OUTFIELD \"MagicObject\", 12, 166, 196, 25, 2\nUI_STYLE 0, 0\n"
                      << "UI_OUTFIELD \"" << Utf8(desktop::Version) << "\", 12, 194, 196, 19, 2\n";
-        if (!options.referencePng.empty()) {
-            const auto photo=claro::DecodeProjectImage(options.referencePng);
-            if (photo.previewWidth>0 && photo.previewHeight>0) {
-                const auto factor=std::min(200./photo.previewWidth,208./photo.previewHeight);
-                const auto w=std::max(1,int(photo.previewWidth*factor)),h=std::max(1,int(photo.previewHeight*factor));
-                presentation << (productUrl.empty() ? "UI_PICT 0, " : "UI_PICT_BUTTON UI_LINK, \"\", 0, ")
-                             << 331-w/2 << ", " << 130-h/2 << ", " << w << ", " << h;
-                if (!productUrl.empty()) presentation << ", 704, \"" << Utf8(productUrl) << "\"";
-                presentation << '\n';
-            }
+        if (!presentationLogo.empty()) {
+            const auto w=presentationWidth,h=presentationHeight;
+            presentation << (websiteUrl.empty() ? "UI_PICT " : "UI_PICT_BUTTON UI_LINK, \"\", ")
+                         << '"' << presentationLogo << "\", " << 331-w/2 << ", " << 130-h/2 << ", " << w << ", " << h;
+            if (!websiteUrl.empty()) presentation << ", 704, \"" << Utf8(websiteUrl) << "\"";
+            presentation << '\n';
         }
     }
     std::ostringstream ui;
     if (!brand.empty()) ui << "FILE_DEPENDENCE \"" << brand << "\"\n";
+    if (!logo.empty()) ui << "FILE_DEPENDENCE \"" << logo << "\"\n";
+    if (!presentationLogo.empty()) ui << "FILE_DEPENDENCE \"" << presentationLogo << "\"\n";
     std::istringstream settings(claro::SettingsScript(surfaces,size,symbols,true,presentation.str()));
     for (std::string line;std::getline(settings,line);) {
         if (line.rfind("UI_",0)==0) {
@@ -380,7 +380,7 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         if (!logo.empty()) {
             const auto& image=author.logo;
             const double scale=std::min(158./std::max(1,image.previewWidth),56./std::max(1,image.previewHeight));
-            ui << "FILE_DEPENDENCE \"" << logo << "\"\nUI_PICT \"" << logo << "\", 14, " << y
+            ui << "UI_PICT \"" << logo << "\", 14, " << y
                << ", " << std::max(1,int(image.previewWidth*scale)) << ", " << std::max(1,int(image.previewHeight*scale)) << "\n";
             y+=std::max(1,int(image.previewHeight*scale))+9;
         }
@@ -421,7 +421,7 @@ std::string ObjectXml(const claro::Choices& options, const std::map<int, claro::
         contact("E-mail",author.email);
         contact("Telefone",author.phone);
         contact("Região",author.region);
-        link("Abrir site",webAddress(author.website),701);
+        link("Abrir site",websiteUrl,701);
         link("Abrir link do produto",productUrl,702);
     }
     script("UI",ui.str());
@@ -1272,10 +1272,19 @@ void SaveLibraryObject(const fs::path& converter, const fs::path& destination, c
         }
     }
     const auto xml = workspace / L"objeto.xml";
-    std::string logo;
+    std::string logo,presentationLogo;
+    int presentationWidth=0,presentationHeight=0;
     if (!options.author.logo.png.empty()) {
         logo="mo_"+suffix+"_autor.png";
         Write(library / fs::u8path(logo),{options.author.logo.png.data(),options.author.logo.png.size()});
+        // UI_PICT_BUTTON clips to the button rectangle instead of scaling the source PNG.
+        const auto fitted=claro::FitReferenceImage(options.author.logo.png,196,188);
+        if (!fitted.png.empty() && fitted.previewWidth && fitted.previewHeight) {
+            presentationLogo="mo_"+suffix+"_apresentacao.png";
+            presentationWidth=fitted.previewWidth;
+            presentationHeight=fitted.previewHeight;
+            Write(library/fs::u8path(presentationLogo),{fitted.png.data(),fitted.png.size()});
+        }
     }
     const auto symbols="mo_"+suffix+"_simbolos.png";
     SaveSymbolSheet(library/fs::u8path(symbols),options.symbols);
@@ -1289,7 +1298,8 @@ void SaveLibraryObject(const fs::path& converter, const fs::path& destination, c
         if (png.empty()) throw std::runtime_error("Não foi possível gravar a marca do objeto.");
         Write(library/fs::u8path(brand),{png.data(),png.size()});
     }
-    Write(xml, ObjectXml(options,surfaces,fs::path(guid).u8string(),logo,symbols,brand));
+    Write(xml, ObjectXml(options,surfaces,fs::path(guid).u8string(),logo,symbols,brand,
+        presentationLogo,presentationWidth,presentationHeight));
     const auto gsm = library / (destination.stem().wstring() + L".gsm");
     CompileObject(converter,xml,gsm,password,options.author.name,!password.empty());
     if (container) {
@@ -1303,7 +1313,7 @@ void SaveLibraryObject(const fs::path& converter, const fs::path& destination, c
     std::vector<fs::path> published;
     published.reserve(surfaces.size());
     try {
-        for (const auto& image : {symbols,logo,brand}) {
+        for (const auto& image : {symbols,logo,brand,presentationLogo}) {
             if (image.empty()) continue;
             const auto filename=fs::u8path(image);
             const auto target=destination.parent_path()/filename;

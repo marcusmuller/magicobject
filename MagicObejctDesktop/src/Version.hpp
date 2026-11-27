@@ -5,13 +5,14 @@
 #include <regex>
 #include <string>
 
-#define MAGICOBJECT_VERSION L"v0.1.7-beta"
+#define MAGICOBJECT_VERSION L"v0.1.8-beta"
 #define MAGICOBJECT_TITLE L"MagicObject Desktop " MAGICOBJECT_VERSION
 
 namespace desktop {
 inline constexpr wchar_t Version[]=MAGICOBJECT_VERSION;
 inline constexpr wchar_t Title[]=MAGICOBJECT_TITLE;
 inline constexpr wchar_t Repository[]=L"https://github.com/marcusmuller/magicobject";
+inline constexpr wchar_t SupportPage[]=L"https://github.com/marcusmuller/magicobject/blob/main/SUPPORT.md";
 
 inline auto VersionOf(const std::wstring& value) -> std::optional<std::array<int,5>>
 {

@@ -1,6 +1,6 @@
 # MagicObject Desktop
 
-**Prepare modelos 3D para bibliotecas de arquitetura. Grátis para Windows x64.** Versão **v0.1.7-beta**.
+**Prepare modelos 3D para bibliotecas de arquitetura. Grátis para Windows x64.** Versão **v0.1.8-beta**.
 
 Português (Brasil) · [English](README.en.md) · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Apoie o projeto](SUPPORT.md)
 

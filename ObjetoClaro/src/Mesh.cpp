@@ -629,7 +629,15 @@ void Canvas::Draw(Projected a, Projected b, Projected c, int owner, std::uint32_
                   const Surface* texture, const std::array<Point2, 3>& uv, double light, int left, int right, int material,
                   bool highlighted)
 {
-    const double det = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    // Skip subpixel triangles whose bounding box cannot cover any sample center.
+    const int x0 = std::max(left, static_cast<int>(std::ceil(std::min({a.x, b.x, c.x})-.5)));
+    const int y0 = std::max(0, static_cast<int>(std::ceil(std::min({a.y, b.y, c.y})-.5)));
+    const int x1 = std::min((right > 0 ? right : width) - 1, static_cast<int>(std::floor(std::max({a.x, b.x, c.x})-.5)));
+    const int y1 = std::min(height - 1, static_cast<int>(std::floor(std::max({a.y, b.y, c.y})-.5)));
+    if (x0>x1 || y0>y1)
+        return;
+    const auto bx=b.x-a.x, by=b.y-a.y, cx=c.x-a.x, cy=c.y-a.y;
+    const double det = bx*cy-by*cx;
     if (std::abs(det) < 1e-10)
         return;
     int mip = 0;
@@ -645,16 +653,13 @@ void Canvas::Draw(Projected a, Projected b, Projected c, int owner, std::uint32_
         mip = std::clamp(static_cast<int>(std::log2(std::max(1., footprint))), 0,
             static_cast<int>(texture->mipmaps.size()));
     }
-    const int x0 = std::max(left, static_cast<int>(std::floor(std::min({a.x, b.x, c.x}))));
-    const int y0 = std::max(0, static_cast<int>(std::floor(std::min({a.y, b.y, c.y}))));
-    const int x1 = std::min((right > 0 ? right : width) - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, c.x}))));
-    const int y1 = std::min(height - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))));
+    const auto inv=1./det;
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             const double px = x + .5 - a.x;
             const double py = y + .5 - a.y;
-            const double u = (px * (c.y - a.y) - py * (c.x - a.x)) / det;
-            const double v = ((b.x - a.x) * py - (b.y - a.y) * px) / det;
+            const double u = (px*cy-py*cx)*inv;
+            const double v = (bx*py-by*px)*inv;
             if (u < 0 || v < 0 || u + v > 1)
                 continue;
             const auto depth = static_cast<float>(a.z + u * (b.z - a.z) + v * (c.z - a.z));
@@ -709,14 +714,19 @@ void Canvas::Draw(Projected a, Projected b, Projected c, int owner, std::uint32_
 }
 
 static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhouette, std::vector<FillPolygon>* fill,
-    bool refined)
+    bool refined,Symbol projection)
 {
     using namespace Clipper2Lib;
     if (fill)
         fill->clear();
     if (pieces.empty())
         return {};
-    const Bounds bounds = Measure(pieces);
+    auto bounds=Measure(pieces);
+    if (projection!=Symbol::Top) {
+        const auto a=Orthographic(bounds.low,projection),b=Orthographic(bounds.high,projection);
+        bounds={{std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)},
+                {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)}};
+    }
     const double span = std::max({bounds.high.x - bounds.low.x, bounds.high.y - bounds.low.y, 1e-8});
     const double quantum = span / 10000000;
     auto encode = [&](Vec3 v) { return Point64(std::llround((v.x - bounds.low.x) / quantum),
@@ -729,8 +739,15 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
     Canvas top(resolution, resolution);
     Paths64 footprints;
     std::vector<Paths64> parts;
+    std::vector<Vec3> transformed;
     for (std::size_t i = 0; i < pieces.size(); ++i) {
         const auto& piece = pieces[i];
+        if (projection!=Symbol::Top) {
+            transformed.resize(piece.vertices.size());
+            std::transform(piece.vertices.begin(),piece.vertices.end(),transformed.begin(),
+                           [projection](Vec3 point) {return Orthographic(point,projection);});
+        }
+        const auto& vertices=projection==Symbol::Top ? piece.vertices : transformed;
         constexpr std::size_t batchSize = 2048;
         Paths64 triangles;
         triangles.reserve(std::min(piece.faces.size(),batchSize));
@@ -741,7 +758,7 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
             triangles.clear();
         };
         for (const auto& f : piece.faces) {
-            const auto a = piece.vertices[f.v[0]], b = piece.vertices[f.v[1]], c = piece.vertices[f.v[2]];
+            const auto a=vertices[f.v[0]],b=vertices[f.v[1]],c=vertices[f.v[2]];
             Path64 path{encode(a), encode(b), encode(c)};
             const double area = Area(path);
             if (area == 0)
@@ -763,8 +780,8 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
     // Close narrow projection seams before simplifying the closed boundaries.
     // Work in projection-relative units so the same DAE unit has no effect.
     constexpr double seam = 6500.0;
-    auto outline = Union(footprints, FillRule::NonZero);
-    outline = InflatePaths(InflatePaths(outline, seam, JoinType::Miter, EndType::Polygon),
+    const auto exactOutline = Union(footprints, FillRule::NonZero);
+    auto outline = InflatePaths(InflatePaths(exactOutline, seam, JoinType::Miter, EndType::Polygon),
         -seam, JoinType::Miter, EndType::Polygon);
     Paths64 simplified;
     for (const auto& ring : outline) {
@@ -778,7 +795,7 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
             if (-area <= seam * .55 * perimeter)
                 continue;
         }
-        const auto tolerance=(silhouette ? 2600.0 : 1200.0)*(refined ? 2. : 1.);
+        const auto tolerance=(silhouette ? 2600.0 : 1700.0)*(refined ? 2. : 1.);
         auto clean = SimplifyPath(ring,tolerance);
         if (clean.size() >= 3 && Area(clean) * area > 0)
             simplified.push_back(std::move(clean));
@@ -820,10 +837,70 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
     if (silhouette || parts.size() < 2)
         return result;
 
+    const auto coveredByModel=[&](double x,double y) {
+        const auto point=encode({bounds.low.x+(x-2)/scale,bounds.low.y+(y-2)/scale,0.});
+        bool inside=false;
+        for (const auto& ring:exactOutline) {
+            const auto where=PointInPolygon(point,ring);
+            if (where==PointInPolygonResult::IsOn) return true;
+            if (where==PointInPolygonResult::IsInside) inside=!inside;
+        }
+        return inside;
+    };
     // Keep component contours only where the overhead depth buffer sees
     // the component beside a different component. Outer rings are exact.
     for (std::size_t i = 0; i < parts.size(); ++i) {
         for (const auto& ring : SimplifyPaths(parts[i],refined ? 700. : 350.)) {
+            Paths64 runs;
+            const auto owner=static_cast<int>(i);
+            const auto label = [&](double x, double y) {
+                const int cx=std::clamp(static_cast<int>(x),0,resolution-1);
+                const int cy=std::clamp(static_cast<int>(y),0,resolution-1);
+                return top.owners[cy*resolution+cx];
+            };
+            const auto probe=[&](double x,double y,double nx,double ny) {
+                bool visible=false, supported=false;
+                const bool covered=label(x,y)>=0;
+                for (const double offset:{.85,1.35,2.15,3.2}) {
+                    if (offset>2. && !covered) break;
+                    const int left=label(x+nx*offset,y+ny*offset),right=label(x-nx*offset,y-ny*offset);
+                    if (left!=owner && right!=owner) continue;
+                    supported|=covered;
+                    // The far probe can support a join but cannot create a new visible run.
+                    if (offset<=2.15 && left>=0 && right>=0 && left!=right) visible=true;
+                }
+                return std::pair{visible,supported};
+            };
+            const auto canConnect=[&](Point64 previous,Point64 end,Point64 start,Point64 next) {
+                if (end==start) return true;
+                const auto dx=double(start.x-end.x),dy=double(start.y-end.y);
+                const auto distance=std::hypot(dx,dy);
+                const auto pixels=distance*quantum*scale;
+                if (pixels>11.) return false;
+                const auto aligns=[&](Point64 a,Point64 b) {
+                    const auto x=double(b.x-a.x),y=double(b.y-a.y);
+                    return x*dx+y*dy>=.94*distance*std::hypot(x,y);
+                };
+                if (!aligns(previous,end) || !aligns(start,next)) return false;
+                const auto a=decode(end),b=decode(start);
+                const int samples=std::max(3,int(std::ceil(pixels*2)));
+                for (int k=0;k<samples;++k) {
+                    const auto t=(k+.5)/samples;
+                    const auto p=project({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,0.});
+                    if (!probe(p.x,p.y,-dy/distance,dx/distance).second || !coveredByModel(p.x,p.y)) return false;
+                }
+                return true;
+            };
+            const auto emitLine=[&](Point2 a,Point2 b) {
+                const auto first=encode({a.x,a.y,0}),last=encode({b.x,b.y,0});
+                if (first==last) return;
+                if (runs.empty() || !canConnect(runs.back()[runs.back().size()-2],runs.back().back(),first,last))
+                    runs.push_back({first,last});
+                else {
+                    if (runs.back().back()!=first) runs.back().push_back(first);
+                    runs.back().push_back(last);
+                }
+            };
             for (std::size_t j = 0; j < ring.size(); ++j) {
                 const auto a = decode(ring[j]);
                 const auto b = decode(ring[(j + 1) % ring.size()]);
@@ -831,34 +908,51 @@ static std::vector<Line> MakePlan(const std::vector<Piece>& pieces, bool silhoue
                 const auto end = project({b.x, b.y, 0});
                 const double dx = end.x - start.x, dy = end.y - start.y;
                 const double length = std::hypot(dx, dy);
-                if (length < .75)
+                if (length < .2)
                     continue;
                 const int steps = static_cast<int>(std::ceil(length));
                 auto point = [&](double t) { return Point2{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t}; };
-                auto label = [&](double x, double y) {
-                    const int cx = std::clamp(static_cast<int>(x), 0, resolution - 1);
-                    const int cy = std::clamp(static_cast<int>(y), 0, resolution - 1);
-                    return top.owners[cy * resolution + cx];
+                int begin=-1,lastVisible=-1;
+                const auto emit=[&] {
+                    if (begin>=0 && lastVisible-begin+1>=std::min(2,steps))
+                        emitLine(point(double(begin)/steps),point(double(lastVisible+1)/steps));
+                    begin=lastVisible=-1;
                 };
-                int begin = -1;
                 for (int k = 0; k <= steps; ++k) {
-                    bool visible = false;
+                    bool visible=false, supported=false;
                     if (k < steps) {
                         const double t = (k + .5) / steps;
                         const double x = start.x + dx * t, y = start.y + dy * t;
-                        const double nx = -dy / length * 1.35, ny = dx / length * 1.35;
-                        const int left = label(x + nx, y + ny), right = label(x - nx, y - ny);
-                        visible = left >= 0 && right >= 0 && left != right
-                            && (left == static_cast<int>(i) || right == static_cast<int>(i));
+                        const double nx=-dy/length,ny=dx/length;
+                        std::tie(visible,supported)=probe(x,y,nx,ny);
                     }
-                    if (visible && begin < 0)
-                        begin = k;
-                    if (!visible && begin >= 0) {
-                        if (k - begin >= std::min(2, steps))
-                            result.push_back({point(static_cast<double>(begin) / steps), point(static_cast<double>(k) / steps)});
-                        begin = -1;
-                    }
+                    if (visible) {
+                        if (begin<0) begin=k;
+                        lastVisible=k;
+                    } else if (begin>=0 && (!supported || k-lastVisible>9 ||
+                        !coveredByModel(start.x+dx*(k+.5)/steps,start.y+dy*(k+.5)/steps))) emit();
                 }
+            }
+            if (runs.size()>1 && canConnect(runs.back()[runs.back().size()-2],runs.back().back(),
+                    runs.front().front(),runs.front()[1])) {
+                auto& tail=runs.back();
+                const auto skip=tail.back()==runs.front().front() ? 1 : 0;
+                tail.insert(tail.end(),runs.front().begin()+skip,runs.front().end());
+                runs.front().clear();
+            }
+            for (const auto& path:runs) {
+                if (path.empty()) continue;
+                if (path.front()!=path.back()) {
+                    double length=0.;
+                    for (std::size_t j=1;j<path.size() && length<2.1;++j)
+                        length+=std::hypot(double(path[j].x-path[j-1].x),double(path[j].y-path[j-1].y))*quantum*scale;
+                    if (length<2.1) continue;
+                }
+                const auto clean=SimplifyPath(path,refined ? 2250. : 1450.,path.front()==path.back());
+                for (std::size_t j=1;j<clean.size();++j)
+                    result.push_back({decode(clean[j-1]),decode(clean[j])});
+                if (path.front()==path.back() && clean.size()>2 && clean.front()!=clean.back())
+                    result.push_back({decode(clean.back()),decode(clean.front())});
             }
         }
     }
@@ -885,13 +979,7 @@ Vec3 Orthographic(Vec3 p, Symbol projection)
 std::vector<Line> MakeSymbol(const std::vector<Piece>& mesh, bool silhouette, Symbol projection,
     std::vector<FillPolygon>* fill,bool refined)
 {
-    if (projection == Symbol::Top)
-        return MakePlan(mesh,silhouette,fill,refined);
-    auto projected = mesh;
-    for (auto& piece : projected)
-        for (auto& vertex : piece.vertices)
-            vertex = Orthographic(vertex, projection);
-    return MakePlan(projected,silhouette,fill,refined);
+    return MakePlan(mesh,silhouette,fill,refined,projection);
 }
 
 static std::string WriteDxf(const std::vector<Line>& lines, const std::vector<DrawingLabel>& labels,

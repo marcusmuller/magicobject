@@ -21,6 +21,7 @@ struct TextureSearch {
 };
 TextureSearch SupplyTextures(Model& model, const std::filesystem::path& folder);
 Surface DecodeProjectImage(const std::vector<char>& bytes);
+Surface FitReferenceImage(const std::vector<char>& bytes, unsigned width, unsigned height);
 Surface ReadTexture(const std::filesystem::path& path);
 
 }

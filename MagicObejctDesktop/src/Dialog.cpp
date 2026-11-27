@@ -127,7 +127,25 @@ const std::array<const wchar_t*,11> ToolNames{desktop::Tr(L"Seleção retangular
 constexpr int WandId=423, OpenProjectId=424, SaveProjectId=425, ClearMetadataId=426, AiStyleId=427, LibraryNameId=428;
 constexpr std::array<int,7> ToolOrder{EraserId,ExtendId,JoinId,ExplodeId,WandId,HatchId,TextId};
 constexpr std::array<int,4> SelectionModes{PointerId,SelectToolId,EllipseId,LassoId};
-constexpr std::array<int,2> LineModes{PencilId,PolylineId};
+constexpr int Circle2DId=460,Ellipse2DId=461,Rectangle2DId=462,Freehand2DId=463,Bezier2DId=464;
+constexpr std::array<int,7> LineModes{PencilId,PolylineId,Circle2DId,Ellipse2DId,Rectangle2DId,Freehand2DId,Bezier2DId};
+
+constexpr bool ShapeTool(int id) { return id>=Circle2DId && id<=Bezier2DId; }
+
+desktop::Icon DrawingGlyph(int id)
+{
+    using desktop::Icon;
+    switch (id) {
+        case PencilId: return Icon::Line;
+        case PolylineId: return Icon::Polyline;
+        case Circle2DId: return Icon::DrawCircle;
+        case Ellipse2DId: return Icon::DrawEllipse;
+        case Rectangle2DId: return Icon::DrawRectangle;
+        case Freehand2DId: return Icon::Freehand;
+        case Bezier2DId: return Icon::Bezier;
+        default: return Icon::None;
+    }
+}
 
 constexpr int AxonZoomId=432, AxonFitId=433, AxonAxesId=434, AxonCircleId=435, AxonGizmoId=436;
 constexpr Symbol AxonSymbol=static_cast<Symbol>(3);
@@ -139,7 +157,12 @@ const wchar_t* ToolName(int id)
     switch (id) {
         case PointerId: return desktop::Tr(L"Selecionar e mover");
         case SelectionMenuId: return L"Modos de seleção";
-        case LineMenuId: return L"Desenho de linhas";
+        case LineMenuId: return desktop::Tr(L"Linhas e formas");
+        case Circle2DId: return desktop::Tr(L"Círculo");
+        case Ellipse2DId: return desktop::Tr(L"Elipse");
+        case Rectangle2DId: return desktop::Tr(L"Retângulo");
+        case Freehand2DId: return desktop::Tr(L"Mão livre");
+        case Bezier2DId: return desktop::Tr(L"Curva de Bézier");
         case OrthoId: return desktop::Tr(L"Ortho");
         case WandId: return L"Varinha mágica · traçar região fechada";
         default: return id>=SelectToolId && id<=TextId ? ToolNames[id-SelectToolId] : L"";
@@ -405,6 +428,19 @@ class Window {
         std::size_t full;
         magic::UvProjector projector;
         std::vector<Triangle> baseFaces;
+        std::vector<Point2> projected;
+
+        const std::vector<Point2>* PreviewProjection(const Piece& piece)
+        {
+            const auto& settings=projector.mapping;
+            if (!magic::UvProjector::Wraps(settings.projection)) return nullptr;
+            if (projected.empty()) {
+                projected.reserve(piece.vertices.size());
+                for (const auto vertex : piece.vertices)
+                    projected.push_back(projector.ProjectPoint(vertex,settings.axis,settings.projection));
+            }
+            return &projected;
+        }
     };
     struct UvDraft {
         int piece,material;
@@ -412,6 +448,20 @@ class Window {
         std::map<std::pair<int,int>,UvTarget> targets;
         int checker=0;
         std::optional<Surface> replacement;
+        std::optional<bool> retained;
+        unsigned retainedRevision=0;
+        int retainedQuality=0, retainedChecker=0;
+        Vec3 retainedFactors{};
+        std::set<int> retainedMarked;
+        std::shared_ptr<const Canvas> retainedFrame;
+        std::array<PreviewSceneCamera,2> retainedCameras{};
+        std::shared_ptr<const Canvas> cpuFrame;
+        PreviewSceneCamera cpuCamera{};
+        Vec3 cpuFactors{};
+        std::set<int> cpuMarked;
+        unsigned cpuRevision=0, cpuNavigationRevision=0;
+        int cpuQuality=0;
+        bool cpuProxy=false, cpuSplit=false, sliderTracking=false;
     };
     struct UvEditor;
     std::array<std::optional<Surface>,3> uvCheckers;
@@ -474,6 +524,9 @@ class Window {
     int drawingTool = PointerId;
     int selectionMode = PointerId, lineMode = PencilId;
     int hoveredTool = 0, lastTool = PointerId;
+    int repeatDrawingCommand=0;
+    std::vector<Point2> sketchPoints;
+    bool freehandDragging=false;
     bool fillNewText = false;
     bool ortho = false;
     std::optional<unsigned> movingAnnotation;
@@ -543,6 +596,18 @@ class Window {
     int activeView=0, dragView=0, orbitView=0;
     bool cameraTicking = false;
     bool motionProxy = false;
+    struct ModelScene {
+        bool ready=false;
+        unsigned requestedRevision=0,previewRevision=0;
+        int quality=0;
+        PreviewSceneStyle style{};
+        bool split=false;
+        Vec3 factors{};
+        std::set<int> marked;
+        std::shared_ptr<const Canvas> frame;
+        std::array<PreviewSceneCamera,2> cameras{};
+    };
+    std::optional<ModelScene> modelGpuScene,modelCpuScene;
     bool regionTicking = false;
     std::array<double,4> symbolZoom{1,1,1,1};
     std::array<Point2,4> symbolPan{};
@@ -579,7 +644,8 @@ class Window {
     NavigationMesh navigation;
     std::future<NavigationMesh> navigationWorker;
     std::array<std::shared_ptr<const SymbolPreview>,4> symbolCache{};
-    std::unique_ptr<Canvas> image;
+    std::shared_ptr<Canvas> image;
+    bool uvFrameDirty=false, uvSplitFrame=false;
     HWND parent = nullptr;
     std::exception_ptr error;
     std::optional<std::filesystem::path> pendingDrop;
@@ -1522,13 +1588,34 @@ class Window {
         const auto menu = CreatePopupMenu();
         if (!menu)
             return 0;
-        for (const auto id : modes)
+        std::vector<HBITMAP> images;
+        const auto screen=GetDC(button);
+        const auto iconDc=CreateCompatibleDC(screen);
+        for (const auto id : modes) {
             AppendMenuW(menu,MF_STRING | (current==id ? MF_CHECKED : MF_UNCHECKED),id,ToolName(id));
+            const auto glyph=DrawingGlyph(id);
+            if (!iconDc || glyph==desktop::Icon::None) continue;
+            if (const auto bitmap=CreateCompatibleBitmap(screen,20,20)) {
+                const auto previous=SelectObject(iconDc,bitmap);
+                RECT iconRect{0,0,20,20};
+                FillRect(iconDc,&iconRect,GetSysColorBrush(COLOR_MENU));
+                desktop::DrawIcon(iconDc,glyph,1,1,18);
+                SelectObject(iconDc,previous);
+                MENUITEMINFOW item{sizeof(item)};
+                item.fMask=MIIM_BITMAP;
+                item.hbmpItem=bitmap;
+                SetMenuItemInfoW(menu,id,FALSE,&item);
+                images.push_back(bitmap);
+            }
+        }
+        if (iconDc) DeleteDC(iconDc);
+        if (screen) ReleaseDC(button,screen);
         RECT where{};
         GetWindowRect(button,&where);
         const auto chosen = TrackPopupMenu(menu,TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN,
             where.left,where.bottom,0,hwnd,nullptr);
         DestroyMenu(menu);
+        for (const auto bitmap:images) DeleteObject(bitmap);
         return static_cast<int>(chosen);
     }
 
@@ -1648,7 +1735,7 @@ class Window {
         if (imported || !parent)
             openProject=Control(L"BUTTON",desktop::Tr(L"Abrir projeto"),BS_OWNERDRAW,OpenProjectId,smallFont);
         donate=Control(L"BUTTON",desktop::Tr(L"Doar"),BS_OWNERDRAW,DonateId,bold);
-        Tip(donate,desktop::Tr(L"Abrir a página do MagicObject no GitHub"));
+        Tip(donate,desktop::Tr(L"Abrir a página de apoio no GitHub"));
         Tip(import,L"Abrir um modelo 3D");
         Tip(batch,L"Selecionar vários modelos para processar em fila");
         themeButton=Control(L"BUTTON",desktop::Tr(L"Tema"),BS_OWNERDRAW,ThemeId,smallFont);
@@ -2316,7 +2403,20 @@ class Window {
         }
     }
 
-    bool Ready() const { return preview.plans && preview.revision != 0 && preview.revision == requested.load(); }
+    bool MeshReady() const { return preview.revision!=0 && preview.revision==requested.load(); }
+    bool Ready() const { return preview.plans && MeshReady(); }
+
+    void ChangePreviewMode(PreviewMode next)
+    {
+        if (next!=previewMode || (next!=PreviewMode::Cpu && !gpuFrame)) {
+            InvalidateUvScene();
+            hardwarePreview.Reset();
+            gpuFrame=false;
+            uvSplitFrame=false;
+        }
+        lastPreviewMode=previewMode=next;
+        Redraw();
+    }
 
     void StartNavigationMesh()
     {
@@ -2389,6 +2489,7 @@ class Window {
             if (result.revision==requested.load()) {
                 preview=std::move(result);
                 navigation={};
+                if (mappingEdit) EnableWindow(mappingEdit,mappingPiece>=0 && MeshReady());
                 Redraw();
                 StartNavigationMesh();
             }
@@ -2401,10 +2502,23 @@ class Window {
                 drawings=symbolCache[SymbolVariant()]]() mutable -> BackgroundSymbols {
                     if (!drawings) {
                         auto generated=std::make_shared<SymbolPreview>();
-                        for (int i=0;i<3;++i) {
-                            if (requested.load()!=revision) return {};
-                            generated->lines[i]=MakeSymbol(mesh,outline,static_cast<Symbol>(i),&generated->fills[i],refined);
-                        }
+                        const auto generate=[&](int i) {
+                            if (requested.load()==revision)
+                                generated->lines[i]=MakeSymbol(mesh,outline,static_cast<Symbol>(i),&generated->fills[i],refined);
+                        };
+                        const auto processors=std::thread::hardware_concurrency();
+                        if (Count(mesh)>=100'000 && processors>=4) {
+                            auto front=std::async(std::launch::async|std::launch::deferred,generate,1);
+                            if (processors>=8) {
+                                auto side=std::async(std::launch::async|std::launch::deferred,generate,2);
+                                generate(0);
+                                side.get();
+                            } else {
+                                generate(0);
+                                generate(2);
+                            }
+                            front.get();
+                        } else for (int i=0;i<3;++i) generate(i);
                         drawings=std::move(generated);
                     }
                     if (requested.load()!=revision) return {};
@@ -2998,7 +3112,7 @@ class Window {
         const bool current = (viewTab && draw.hwndItem==viewButtons[static_cast<int>(viewMode)]) ||
             (modeCard && id - PlanId == static_cast<int>(silhouette)) ||
             (cameraTab && id - CameraId == CameraFor(activeView).orientation) || (id == EditPlanId && editing) || (id == CropId && cropOpen) ||
-            (icon == drawingTool && ((icon >= SelectToolId && icon <= TextId) || icon == PointerId || icon == WandId || icon==AxonAxesId || icon==AxonCircleId)) ||
+            (icon == drawingTool && ((icon >= SelectToolId && icon <= TextId) || ShapeTool(icon) || icon == PointerId || icon == WandId || icon==AxonAxesId || icon==AxonCircleId)) ||
             (id == OrthoId && ortho) || (id==OrbitId && orbitEnabled) || (id==AntiAliasId && smoothEdges) ||
             (tool==0 && selection3DMode) || (tool==4 && showGrid) || (tool==5 && snap3D);
         if (id >= PanelId && id < PanelId+PanelCount)
@@ -3021,7 +3135,8 @@ class Window {
         const std::array<Icon,7> railIcons{Icon::Pointer,Icon::Move,Icon::Trash,Icon::Fit,Icon::Grid,Icon::Snap,Icon::Pivot};
         const bool fit=id==AxonFitId || (id>=FitDrawingId && id<FitDrawingId+3);
         const bool zoomButton=id==AxonZoomId || (id>=EnlargeId && id<EnlargeId+3);
-        const bool editorIcon=icon==PointerId || icon==WandId || icon==AxonAxesId || icon==AxonCircleId || icon==AxonGizmoId || (icon>=SelectToolId && icon<=TextId);
+        const bool editorIcon=icon==PointerId || icon==WandId || icon==AxonAxesId || icon==AxonCircleId || icon==AxonGizmoId ||
+            ShapeTool(icon) || (icon>=SelectToolId && icon<=TextId);
         if (id==UndoAdviceSymbolId) {
             desktop::DrawIcon(dc,Icon::Undo,(r.left+r.right-18)/2,(r.top+r.bottom-18)/2,18,
                 darkTheme && !(draw.itemState&ODS_DISABLED));
@@ -3043,6 +3158,7 @@ class Window {
             else if (icon==AxonAxesId) glyph=Icon::Pivot;
             else if (icon==AxonCircleId) glyph=Icon::Orbit;
             else if (icon==AxonGizmoId) glyph=Icon::Cube;
+            else if (ShapeTool(icon)) glyph=DrawingGlyph(icon);
             else if (icon!=PointerId) glyph=editorIcons[icon-SelectToolId];
             const int size=std::clamp<int>(r.bottom-r.top-3,13,22);
             desktop::DrawIcon(dc,glyph,(r.left+r.right-size)/2-(menu ? 7 : 0),(r.top+r.bottom-size)/2,size,
@@ -3913,8 +4029,102 @@ class Window {
 
     bool DrawingLineTool() const
     {
-        return drawingTool==PencilId || drawingTool==PolylineId ||
+        return drawingTool==PencilId || drawingTool==PolylineId || ShapeTool(drawingTool) ||
             drawingTool==AxonAxesId || drawingTool==AxonCircleId;
+    }
+
+    bool HasDrawingGesture() const { return pencil || extendSource || !sketchPoints.empty(); }
+
+    void CancelDrawingGesture()
+    {
+        pencil.reset();
+        extendSource.reset();
+        sketchPoints.clear();
+        if (std::exchange(freehandDragging,false) && GetCapture()==hwnd) ReleaseCapture();
+    }
+
+    std::vector<Point2> ShapePath(const std::vector<Point2>& points) const
+    {
+        if (points.size()<2) return {};
+        const auto a=points[0],b=points[1];
+        if (drawingTool==Freehand2DId || (drawingTool==Bezier2DId && points.size()<4)) return points;
+        if (drawingTool==Rectangle2DId) {
+            if (std::abs(a.x-b.x)<1e-9 || std::abs(a.y-b.y)<1e-9) return {};
+            return {a,{b.x,a.y},b,{a.x,b.y},a};
+        }
+        std::vector<Point2> path;
+        if (drawingTool==Bezier2DId) {
+            constexpr int steps=96;
+            path.reserve(steps+1);
+            for (int i=0;i<=steps;++i) {
+                const double t=double(i)/steps,u=1.-t;
+                const double aWeight=u*u*u,bWeight=3*u*u*t,cWeight=3*u*t*t,dWeight=t*t*t;
+                const auto c=points[2],d=points[3];
+                path.push_back({a.x*aWeight+b.x*bWeight+c.x*cWeight+d.x*dWeight,
+                                a.y*aWeight+b.y*bWeight+c.y*cWeight+d.y*dWeight});
+            }
+            return path;
+        }
+        Point2 center{(a.x+b.x)*.5,(a.y+b.y)*.5};
+        Point2 radii{std::abs(b.x-a.x)*.5,std::abs(b.y-a.y)*.5};
+        if (drawingTool==Circle2DId) {
+            const auto axes=DrawingAxes(symbol);
+            const double x=std::max(std::abs(axes.x),1e-9),y=std::max(std::abs(axes.y),1e-9);
+            const auto radius=std::hypot((a.x-b.x)*x,(a.y-b.y)*y);
+            center=a;
+            radii={radius/x,radius/y};
+        }
+        if (radii.x<1e-9 || radii.y<1e-9) return {};
+        constexpr int steps=120;
+        path.reserve(steps+1);
+        for (int i=0;i<steps;++i) {
+            const auto angle=i*6.283185307179586/steps;
+            path.push_back({center.x+radii.x*std::cos(angle),center.y+radii.y*std::sin(angle)});
+        }
+        path.push_back(path.front());
+        return path;
+    }
+
+    void CommitShape()
+    {
+        const auto path=ShapePath(sketchPoints);
+        if (path.size()>1) {
+            auto lines=Plan(symbol);
+            const auto before=lines.size();
+            const auto group=nextDrawingGroup;
+            for (std::size_t i=1;i<path.size();++i)
+                if (std::hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y)>1e-9)
+                    lines.push_back({path[i-1],path[i],group});
+            if (lines.size()!=before) {
+                ++nextDrawingGroup;
+                planEdits[Key(symbol)].push_back(std::move(lines));
+                planSelection.clear();
+            }
+        }
+        CancelDrawingGesture();
+        InvalidateRect(hwnd,&planView,FALSE);
+    }
+
+    void ShapeClick(POINT mouse)
+    {
+        const bool freehand=drawingTool==Freehand2DId;
+        sketchPoints.push_back(DrawingPoint(mouse,!freehand));
+        penCursor=mouse;
+        if (freehand) {
+            freehandDragging=true;
+            SetCapture(hwnd);
+        } else if (sketchPoints.size()==(drawingTool==Bezier2DId ? 4u : 2u)) CommitShape();
+        InvalidateRect(hwnd,&planView,FALSE);
+    }
+
+    void SampleFreehand(POINT mouse,bool last=false)
+    {
+        if (!PtInRect(&planView,mouse)) return;
+        const auto distance=std::hypot(mouse.x-penCursor.x,mouse.y-penCursor.y);
+        if (distance<(last ? 1. : 2.)) return;
+        sketchPoints.push_back(DrawingPoint(mouse,false));
+        penCursor=mouse;
+        InvalidateRect(hwnd,&planView,FALSE);
     }
 
     Point2 PenPoint(POINT mouse, bool shift, bool snap)
@@ -3965,6 +4175,10 @@ class Window {
 
     void DrawClick(POINT mouse, bool shift)
     {
+        if (ShapeTool(drawingTool)) {
+            ShapeClick(mouse);
+            return;
+        }
         const auto point = PenPoint(mouse,shift,true);
         if (!pencil) {
             pencil = point;
@@ -4244,8 +4458,7 @@ class Window {
         DestroyMenu(menu);
         if (action==1) SelectAllDrawing();
         else if (action==2) CopyDrawing();
-        else if (action==3) EditPlan(JoinId);
-        else if (action==4) EditPlan(ExplodeId);
+        else if (action==3 || action==4) SendMessageW(hwnd,WM_COMMAND,action==3 ? JoinId : ExplodeId,0);
         else if (action==5 && hasHatch) EditHatch(lines[*hit].group,lines[*hit].rgb);
     }
 
@@ -4446,8 +4659,15 @@ class Window {
         InvalidateRect(hwnd, nullptr, FALSE);
     }
 
-    static void DrawWires(Canvas& target,const std::vector<PreviewTriangle>& triangles,
-        const std::vector<unsigned char>& masks,bool xray=false,bool dashed=false)
+    struct WireTriangle {
+        std::array<Projected,3> points;
+        int left,right;
+        unsigned char mask;
+        bool highlighted;
+    };
+
+    static void DrawWires(Canvas& target,const std::vector<WireTriangle>& triangles,
+        bool xray=false,bool dashed=false)
     {
         if (!xray)
             std::fill(target.pixels.begin(),target.pixels.end(),0xf7f9fc);
@@ -4456,11 +4676,10 @@ class Window {
                 const auto c=target.pixels[i];
                 target.pixels[i]=((c & 0x00fefefeu)>>1)+((darkTheme ? 0x2e5886u : 0xd9eeffu)&0x00fefefeu)/2u;
             }
-        for (std::size_t i=0;i<triangles.size();++i) {
-            const auto& triangle=triangles[i];
+        const auto drawTriangle=[&](const WireTriangle& triangle,int top,int bottom) {
             const auto color=triangle.highlighted ? 0x65a8e8u : darkTheme ? 0xaabdceu : 0x52677du;
             for (unsigned edge=0;edge<3;++edge) {
-                if (!(masks[i]&(1u<<edge)))
+                if (!(triangle.mask&(1u<<edge)))
                     continue;
                 const auto a=triangle.points[edge], b=triangle.points[(edge+1)%3];
                 const double dx=b.x-a.x,dy=b.y-a.y;
@@ -4481,19 +4700,50 @@ class Window {
                     !limit(-dy,a.y) || !limit(dy,target.height-1-a.y))
                     continue;
                 const int steps=std::max(1,static_cast<int>(std::ceil(std::max(std::abs(dx),std::abs(dy))*(hi-lo))));
-                for (int i=0;i<=steps;++i) {
-                    const auto t=lo+(hi-lo)*i/steps;
-                    const int x=static_cast<int>(std::lround(a.x+dx*t));
-                    const int y=static_cast<int>(std::lround(a.y+dy*t));
-                    if (x<0 || x>=target.width || y<0 || y>=target.height) continue;
+                const double increment=(hi-lo)/steps, length=dashed ? std::hypot(dx,dy) : 0.;
+                int first=0,last=steps;
+                const auto initialY=a.y+dy*lo, stepY=dy*increment;
+                if (std::abs(stepY)>1e-9 && (top || bottom!=target.height)) {
+                    const double start=(top-.51-initialY)/stepY,end=(bottom-.49-initialY)/stepY;
+                    first=static_cast<int>(std::clamp(std::floor(std::min(start,end)),0.,double(steps+1)));
+                    last=static_cast<int>(std::clamp(std::ceil(std::max(start,end)),-1.,double(steps)));
+                }
+                for (int i=first;i<=last;++i) {
+                    const auto t=lo+increment*i;
+                    const int x=std::clamp(static_cast<int>(a.x+dx*t+.5),triangle.left,triangle.right-1);
+                    const int y=std::clamp(static_cast<int>(a.y+dy*t+.5),0,target.height-1);
+                    if (y<top || y>=bottom) continue;
                     const auto pixel=static_cast<std::size_t>(y)*target.width+x;
                     if (xray && a.z+(b.z-a.z)*t<target.depths[pixel]-0.015) {
-                        if (!dashed || (int(std::hypot(dx,dy)*t)/5)%2) continue;
+                        if (!dashed || (int(length*t)/5)%2) continue;
                         target.pixels[pixel]=darkTheme ? 0x758ca7 : 0x7a91a9;
                     } else target.pixels[pixel]=color;
                 }
             }
+        };
+        const unsigned workers=triangles.size()>=60'000 && target.height>=240 ?
+            std::min(6u,std::max(1u,std::thread::hardware_concurrency())) : 1u;
+        if (workers==1) {
+            for (const auto& triangle:triangles) drawTriangle(triangle,0,target.height);
+            return;
         }
+        const int rows=(target.height+workers-1)/workers;
+        std::vector<std::vector<std::size_t>> bins(workers);
+        for (std::size_t i=0;i<triangles.size();++i) {
+            const auto& p=triangles[i].points;
+            const auto row=[&](double y) { return int(std::clamp(y+.5,0.,double(target.height-1)))/rows; };
+            const auto first=row(std::min({p[0].y,p[1].y,p[2].y}));
+            const auto last=row(std::max({p[0].y,p[1].y,p[2].y}));
+            for (int band=first;band<=last;++band) bins[band].push_back(i);
+        }
+        const auto band=[&](unsigned index) {
+            const int top=static_cast<int>(index)*rows,bottom=std::min(top+rows,target.height);
+            for (const auto i:bins[index]) drawTriangle(triangles[i],top,bottom);
+        };
+        std::vector<std::future<void>> jobs;
+        for (unsigned i=1;i<workers;++i) jobs.push_back(std::async(std::launch::async|std::launch::deferred,band,i));
+        band(0);
+        for (auto& job:jobs) job.get();
     }
 
     static INT_PTR CALLBACK ClayGallery(HWND dialog,UINT message,WPARAM w,LPARAM l)
@@ -4739,6 +4989,113 @@ class Window {
         }
     }
 
+    static void CopyPreviewColumns(Canvas& target,const Canvas& source,int left,int edge)
+    {
+        for (int y=0;y<target.height;++y) {
+            const auto at=std::size_t(y)*target.width+left;
+            const auto count=edge-left;
+            std::copy_n(source.pixels.data()+at,count,target.pixels.data()+at);
+            std::copy_n(source.depths.data()+at,count,target.depths.data()+at);
+            std::copy_n(source.owners.data()+at,count,target.owners.data()+at);
+            std::copy_n(source.materials.data()+at,count,target.materials.data()+at);
+        }
+    }
+
+    void InvalidateUvScene()
+    {
+        modelGpuScene.reset();
+        modelCpuScene.reset();
+        if (uvDraft) {
+            uvDraft->retained.reset();
+            uvDraft->retainedFrame.reset();
+            uvDraft->cpuFrame.reset();
+        }
+        hardwarePreview.ClearScene();
+    }
+
+    void ClearPreviewTextures()
+    {
+        InvalidateUvScene();
+        hardwarePreview.ClearTextures();
+    }
+
+    bool PrepareGpuScene(Vec3 center,Vec3 factors,double diagonal,const Surface* checker,bool split,PreviewSceneStyle style={})
+    {
+        auto* draft=uvDraft ? &*uvDraft : nullptr;
+        const auto limit=(draft ? 256u : 320u)*1024u*1024u/(sizeof(PreviewSceneVertex)*3);
+        const auto count=draft ? Count(Source()) : preview.faces+(split ? Count(Source()) : 0);
+        if (count>limit) return false;
+        std::vector<PreviewSceneVertex> vertices;
+        std::vector<PreviewSceneBatch> batches;
+        vertices.reserve(count*3);
+        const auto color=[](const Surface& surface) {
+            const auto byte=[](double value) {return std::uint32_t(std::clamp(value,0.,1.)*255.+.5);};
+            return byte(surface.r)|(byte(surface.g)<<8)|(byte(surface.b)<<16);
+        };
+        const auto flags=[](const Surface* texture,bool selected) {
+            return (texture ? 1u|((texture->textureMask&1) ? 2u : 0u) : 0u)|(selected ? 4u : 0u);
+        };
+        const bool xray=style.mode==PreviewSceneStyle::Mode::XRay || style.mode==PreviewSceneStyle::Mode::XRayHidden;
+        const auto append=[&](const std::vector<Piece>& pieces,unsigned pane) {
+            for (int i=0;i<static_cast<int>(pieces.size());++i) {
+                const auto& piece=pieces[i];
+                const std::vector<unsigned char>* masks=nullptr;
+                if (xray) {
+                    auto [entry,inserted]=xrayEdges.try_emplace(&piece);
+                    if (inserted) entry->second=magic::StructuralEdges(piece);
+                    masks=&entry->second;
+                }
+                const bool selected=marked.count(i)!=0;
+                static const Surface fallback;
+                std::optional<int> currentMaterial;
+                const Surface* surface=nullptr;
+                const Surface* replacement=nullptr;
+                UvTarget* target=nullptr;
+                const std::vector<Point2>* projection=nullptr;
+                for (std::size_t faceIndex=0;faceIndex<piece.faces.size();++faceIndex) {
+                    const auto& face=piece.faces[faceIndex];
+                    if (currentMaterial!=face.material) {
+                        currentMaterial=face.material;
+                        const auto found=model.colors.find(face.material);
+                        surface=found==model.colors.end() ? &fallback : &found->second;
+                        if (draft) {
+                            const auto match=draft->targets.find({i,face.material});
+                            target=match==draft->targets.end() ? nullptr : &match->second;
+                            projection=target ? target->PreviewProjection(piece) : nullptr;
+                        }
+                        replacement=target && checker ? checker :
+                            target && draft->replacement ? &*draft->replacement : surface;
+                    }
+                    const auto* originalTexture=style.mode==PreviewSceneStyle::Mode::Materials &&
+                        renderQuality!=0 && face.mapped && !surface->preview.empty() ? surface : nullptr;
+                    const auto* editedTexture=target && !replacement->preview.empty() ? replacement : originalTexture;
+                    if (batches.empty() || batches.back().original!=originalTexture || batches.back().edited!=editedTexture ||
+                            batches.back().pane!=pane)
+                        batches.push_back({originalTexture,editedTexture,static_cast<unsigned>(vertices.size()),0,pane});
+                    batches.back().count+=3;
+                    const auto uv=target ? target->projector.Project(piece,target->baseFaces[faceIndex],projection) : face.uv;
+                    const auto p=piece.vertices[face.v[0]],q=piece.vertices[face.v[1]],r=piece.vertices[face.v[2]];
+                    const auto normal=Unit(Cross(ScaleAxes(q-p,factors),ScaleAxes(r-p,factors)));
+                    const auto paint=color(*surface),editedPaint=color(*replacement);
+                    const auto shaderFlags=flags(originalTexture,selected)|(flags(editedTexture,selected && !target)<<3)|
+                        (target ? 64u : 0u)|(masks ? unsigned((*masks)[faceIndex])<<7 : 0u);
+                    for (int corner=0;corner<3;++corner) {
+                        const auto at=ScaleAxes(piece.vertices[face.v[corner]]-center,factors)*(1./diagonal);
+                        vertices.push_back({float(at.x),float(at.y),float(at.z),float(normal.x),float(normal.y),float(normal.z),
+                            float(face.uv[corner].x),float(-face.uv[corner].y),float(uv[corner].x),float(uv[corner].y),
+                            paint,editedPaint,i+1,face.material,shaderFlags});
+                    }
+                }
+            }
+        };
+        if (draft) append(Source(),0);
+        else {
+            if (split) append(Source(),1);
+            append(preview.mesh,2);
+        }
+        return hardwarePreview.UploadScene(vertices,std::move(batches));
+    }
+
     void Render3D(Canvas* capture=nullptr)
     {
         const int w=(view.right-view.left)/(capture && Split3D() ? 2 : 1);
@@ -4751,7 +5108,8 @@ class Window {
         const bool interacting=(dragging && moved) || cameraTicking || uvDraft || (transform && transform->drag) ||
             orbiting || zooming(CameraFor(0)) || zooming(CameraFor(1));
         const bool heavy=original>=100'000;
-        const bool navigating=heavy && interacting && !transform && !uvDraft &&
+        const bool navigating=heavy && interacting && !transform && !uvDraft && renderQuality==0 &&
+            appearance==Appearance::Materials &&
             preview.revision==requested.load();
         const bool lightweight=navigating && navigation.revision==preview.revision &&
             navigation.faces*4<=preview.faces*3;
@@ -4759,9 +5117,11 @@ class Window {
         // Keep pixel density and mip selection stable when the camera moves.
         const double supersample=std::clamp(std::sqrt(4200000. / (double(w)*h)),1.,2.);
         const double resolution=capture ? std::min(1.,960./std::max(w,h)) : uvDraft ? 1. : smoothEdges ? supersample :
-            renderQuality==0 ? (interacting ? .45 : .7) : 1.;
+            renderQuality==0 ? .7 : 1.;
         Canvas frameImage(std::max(1,static_cast<int>(w*resolution)),
             std::max(1,static_cast<int>(h*resolution)),true);
+        const bool reuseOriginal=!capture && uvFrameDirty && uvSplitFrame && uvDraft && Split3D() && image &&
+            image->width==frameImage.width && image->height==frameImage.height;
         if (!capture) cropScreen.reset();
         auto& target=frameImage;
         const bool xray=!capture && preview.revision!=0 && !uvDraft && (appearance==Appearance::XRay || appearance==Appearance::XRayHidden);
@@ -4770,26 +5130,34 @@ class Window {
             xrayRevision=requested.load();
             xrayNavigationRevision=navigation.revision;
         }
-        const bool useGpu = !xray && previewMode != PreviewMode::Cpu && hardwarePreview.Ready();
+        const bool gpuAvailable=previewMode != PreviewMode::Cpu && hardwarePreview.Ready();
+        const bool useGpu = !xray && gpuAvailable;
+        const bool softwareUv=!capture && uvDraft && !useGpu;
+        const auto& uvMotionMesh=navigation.revision && navigation.revision==preview.revision
+            ? navigation.pieces : preview.mesh;
+        const auto uvMotionFaces=&uvMotionMesh==&navigation.pieces ? navigation.faces : preview.faces;
+        const bool uvProxy=softwareUv && heavy && (uvDraft->sliderTracking ||
+            (dragging && moved) || cameraTicking || orbiting || zooming(CameraFor(0)) || zooming(CameraFor(1))) &&
+            MeshReady() && uvMotionMesh.size()==Source().size() && uvMotionFaces && uvMotionFaces<=original/2;
         const bool wire=!capture && appearance==Appearance::Wire && !uvDraft;
         const bool clay=!capture && appearance==Appearance::Clay && !uvDraft;
         const auto style=clayPreset<0 ? desktop::ClayPreset{nullptr,clayRgb,.18,0} : desktop::ClayPresets[clayPreset];
+        using SceneMode=PreviewSceneStyle::Mode;
+        const auto sceneStyle=clay ? PreviewSceneStyle{SceneMode::Clay,style.color,float(style.gloss),float(style.metal),style.iridescent} :
+            xray ? PreviewSceneStyle{appearance==Appearance::XRayHidden ? SceneMode::XRayHidden : SceneMode::XRay,
+                0,0,0,false,darkTheme} : PreviewSceneStyle{};
         std::vector<PreviewTriangle> triangles;
-        std::vector<unsigned char> wireMasks;
+        std::vector<WireTriangle> wireTriangles;
         bool gpuDrawn=false;
-        if (!capture) displayProjections={};
+        if (!capture && !reuseOriginal) displayProjections={};
         const auto frame = cropOpen ? Measure(model.pieces) : bounds;
         const auto center = (frame.high + frame.low) * .5;
         const auto factors = Factors();
         const auto delta = ScaleAxes(frame.high - frame.low, factors);
         const auto region = cropOpen ? std::optional<Bounds>(CropBounds()) : std::nullopt;
         const auto* checkerMap=uvDraft ? UvChecker(uvDraft->checker) : nullptr;
-        std::vector<Projected> projected;
-        std::vector<Vec3> draft;
-        auto render = [&](const std::vector<Piece>& pieces, int left, int edge, bool editUv,bool copyPass=false) {
-            auto& camera=CameraFor(left ? 1 : 0);
-            auto current=camera;
-            auto& state=capture ? current : camera;
+        const auto diagonal=std::max(std::sqrt(Dot(delta,delta)),1e-8);
+        const auto projectionFor=[&](View3D& state,int left,int edge) {
             const int projection=state.orientation;
             constexpr double pi=3.141592653589793;
             const double az=projection==1 ? 0. : projection==2 ? -pi*.5 :
@@ -4799,15 +5167,184 @@ class Window {
             const Vec3 right=vertical ? Vec3{1,0,0} : Vec3{std::cos(az),std::sin(az),0};
             const Vec3 toward=vertical ? Vec3{0,0,projection==3 ? 1. : -1.} :
                 Vec3{-std::sin(az)*std::cos(el),std::cos(az)*std::cos(el),std::sin(el)};
-            const Vec3 up=Cross(right,toward)*(vertical ? -1. : 1.);
+            if (state.fitDiagonal<=0.) state.fitDiagonal=diagonal;
+            const double scale=std::min(edge-left,h-34)*.89*state.zoom/state.fitDiagonal;
+            return TransformProjection{right,Cross(right,toward)*(vertical ? -1. : 1.),toward,center,factors,
+                {(left+edge)*.5+state.pan.x,h*.54+state.pan.y},diagonal,scale,projection==0};
+        };
+        const auto paneCamera=[&](const TransformProjection& camera,int left,int edge,bool edited) {
+            const auto light=Unit(camera.toward+camera.up*.7-camera.right*.55);
+            const auto row=[](Vec3 direction,double value) -> std::array<float,4> {
+                return {float(direction.x),float(direction.y),float(direction.z),float(value)};
+            };
+            const auto scale=camera.scale*diagonal*resolution;
+            return PreviewSceneCamera{row(camera.right,2*scale/target.width),row(camera.up,2*scale/target.height),
+                row(camera.toward,camera.perspective),{float(2*camera.screen.x*resolution/target.width-1),
+                    float(1-2*camera.screen.y*resolution/target.height),float(edited),0.f},
+                row(light,0),{},int(left*resolution),int(edge*resolution)};
+        };
+        if (!capture && uvDraft && useGpu && heavy && !cropOpen && !transform) {
+            auto& draft=*uvDraft;
+            if (!draft.retained || draft.retainedRevision!=requested.load() || draft.retainedQuality!=renderQuality ||
+                draft.retainedChecker!=draft.checker ||
+                draft.retainedFactors.x!=factors.x || draft.retainedFactors.y!=factors.y ||
+                draft.retainedFactors.z!=factors.z || draft.retainedMarked!=marked) {
+                draft.retainedFrame.reset();
+                try {
+                    draft.retained=PrepareGpuScene(center,factors,diagonal,checkerMap,Split3D());
+                } catch (const std::bad_alloc&) { draft.retained=false; }
+                draft.retainedRevision=requested.load();
+                draft.retainedQuality=renderQuality;
+                draft.retainedChecker=draft.checker;
+                draft.retainedFactors=factors;
+                draft.retainedMarked=marked;
+            }
+            if (*draft.retained) {
+                std::array<PreviewSceneCamera,2> cameras{};
+                std::array<PreviewSceneCamera,2> movingCameras{};
+                std::array<bool,2> reuse{};
+                unsigned moving=0;
+                const auto panes=Split3D() ? 2u : 1u;
+                const auto& uv=draft.mapping;
+                const TextureRotation rotation(static_cast<int>(uv.angle));
+                const std::array<float,4> uvTransform{float(rotation.cosine*uv.repeat),float(rotation.sine*uv.repeat),
+                    float(.5+uv.offsetU),float(.5+uv.offsetV)};
+                const bool sameSize=draft.retainedFrame && draft.retainedFrame->width==target.width &&
+                    draft.retainedFrame->height==target.height;
+                for (unsigned i=0;i<panes;++i) {
+                    const auto left=i ? w/2 : 0,edge=panes==2 && !i ? w/2 : w;
+                    auto camera=projectionFor(CameraFor(i),left,edge);
+                    displayProjections[i]=camera;
+                    const bool edited=panes==1 || i;
+                    cameras[i]=paneCamera(camera,left,edge,edited);
+                    if (edited) cameras[i].mapping=uvTransform;
+                    reuse[i]=sameSize && cameras[i]==draft.retainedCameras[i];
+                    if (!reuse[i]) movingCameras[moving++]=cameras[i];
+                }
+                if (!moving || hardwarePreview.DrawScene(target,movingCameras.data(),moving,8)) {
+                    for (unsigned i=0;i<panes;++i)
+                        if (reuse[i]) CopyPreviewColumns(target,*draft.retainedFrame,cameras[i].left,cameras[i].edge);
+                    PaintEnvironment(target,false);
+                    gpuFrame=true;
+                    uvFrameDirty=false;
+                    uvSplitFrame=false;
+                    image=std::make_shared<Canvas>(std::move(frameImage));
+                    draft.retainedFrame=image;
+                    draft.retainedCameras=cameras;
+                    return;
+                }
+                hardwarePreview.ClearScene();
+                draft.retained=false;
+                draft.retainedFrame.reset();
+            }
+        }
+        if (!capture && !uvDraft && gpuAvailable && (heavy || clay || xray) && MeshReady() && !cropOpen && !transform && !wire) {
+            const bool split=Split3D();
+            auto& cache=modelGpuScene ? *modelGpuScene : modelGpuScene.emplace();
+            const auto geometryMode=[](SceneMode mode) { return mode==SceneMode::XRayHidden ? SceneMode::XRay : mode; };
+            if (cache.requestedRevision!=requested.load() || cache.previewRevision!=preview.revision ||
+                cache.quality!=renderQuality || geometryMode(cache.style.mode)!=geometryMode(sceneStyle.mode) ||
+                cache.split!=split || cache.marked!=marked ||
+                cache.factors.x!=factors.x || cache.factors.y!=factors.y || cache.factors.z!=factors.z) {
+                cache={};
+                cache.requestedRevision=requested.load();
+                cache.previewRevision=preview.revision;
+                cache.quality=renderQuality;
+                cache.style=sceneStyle;
+                cache.split=split;
+                cache.factors=factors;
+                cache.marked=marked;
+                // Release the old upload before allocating the new one.
+                hardwarePreview.ClearScene();
+                try { cache.ready=PrepareGpuScene(center,factors,diagonal,nullptr,split,sceneStyle); }
+                catch (const std::bad_alloc&) { cache.ready=false; }
+            }
+            if (!(cache.style==sceneStyle)) {
+                cache.style=sceneStyle;
+                cache.frame.reset();
+            }
+            if (cache.ready) {
+                std::array<PreviewSceneCamera,2> cameras{}, changed{};
+                std::array<bool,2> reuse{};
+                unsigned count=0;
+                const bool sameSize=cache.frame && cache.frame->width==target.width && cache.frame->height==target.height;
+                for (unsigned i=0;i<(split ? 2u : 1u);++i) {
+                    const int left=i ? w/2 : 0,edge=split && !i ? w/2 : w;
+                    const auto camera=projectionFor(CameraFor(i),left,edge);
+                    displayProjections[i]=camera;
+                    cameras[i]=paneCamera(camera,left,edge,false);
+                    cameras[i].pane=split && !i ? 1 : 2;
+                    reuse[i]=sameSize && cameras[i]==cache.cameras[i];
+                    if (!reuse[i]) changed[count++]=cameras[i];
+                }
+                if (!count || hardwarePreview.DrawScene(target,changed.data(),count,8,sceneStyle)) {
+                    for (unsigned i=0;i<(split ? 2u : 1u);++i)
+                        if (reuse[i]) CopyPreviewColumns(target,*cache.frame,cameras[i].left,cameras[i].edge);
+                    PaintEnvironment(target,false);
+                    gpuFrame=true;
+                    uvFrameDirty=uvSplitFrame=false;
+                    image=std::make_shared<Canvas>(std::move(frameImage));
+                    cache.frame=image;
+                    cache.cameras=cameras;
+                    return;
+                }
+                cache.ready=false;
+                cache.frame.reset();
+                hardwarePreview.ClearScene();
+            }
+        }
+        // The original pane is unaffected by UV edits and can survive an independent orbit.
+        bool reuseCpuOriginal=false;
+        PreviewSceneCamera cpuOriginal{};
+        if (softwareUv && Split3D()) {
+            auto& edit=*uvDraft;
+            const auto camera=projectionFor(CameraFor(0),0,w/2);
+            const bool useProxyForOriginal=uvProxy && (viewMode==ViewMode::Linked || orbitView==0 && orbiting ||
+                dragView==0 && dragging || zooming(CameraFor(0)) || CameraFor(0).azimuth!=CameraFor(0).targetAzimuth ||
+                CameraFor(0).elevation!=CameraFor(0).targetElevation);
+            cpuOriginal=paneCamera(camera,0,w/2,false);
+            reuseCpuOriginal=edit.cpuFrame && edit.cpuSplit && edit.cpuProxy==useProxyForOriginal &&
+                edit.cpuFrame->width==target.width && edit.cpuFrame->height==target.height &&
+                edit.cpuRevision==preview.revision && edit.cpuQuality==renderQuality && edit.cpuMarked==marked &&
+                edit.cpuFactors.x==factors.x && edit.cpuFactors.y==factors.y && edit.cpuFactors.z==factors.z &&
+                (!useProxyForOriginal || edit.cpuNavigationRevision==navigation.revision) &&
+                edit.cpuCamera==cpuOriginal;
+            motionProxy=useProxyForOriginal;
+            displayProjections[0]=camera;
+        }
+        const bool cacheCpu=!capture && !uvDraft && (!useGpu || xray) && heavy && MeshReady() && !cropOpen && !transform &&
+            !wire && (renderQuality!=0 || clay || xray);
+        std::array<PreviewSceneCamera,2> cpuCameras{};
+        std::array<bool,2> cpuReuse{};
+        if (cacheCpu) {
+            auto& cache=modelCpuScene ? *modelCpuScene : modelCpuScene.emplace();
+            const bool split=Split3D();
+            const bool compatible=cache.frame && cache.frame->width==target.width && cache.frame->height==target.height &&
+                cache.previewRevision==preview.revision && cache.quality==renderQuality && cache.style==sceneStyle && cache.marked==marked &&
+                cache.split==split && cache.factors.x==factors.x && cache.factors.y==factors.y && cache.factors.z==factors.z;
+            for (unsigned i=0;i<(split ? 2u : 1u);++i) {
+                const int left=i ? w/2 : 0,edge=split && !i ? w/2 : w;
+                const auto camera=projectionFor(CameraFor(i),left,edge);
+                displayProjections[i]=camera;
+                cpuCameras[i]=paneCamera(camera,left,edge,false);
+                cpuReuse[i]=compatible && cache.cameras[i]==cpuCameras[i];
+            }
+        }
+        std::vector<Projected> projected;
+        std::vector<Vec3> draft;
+        auto render = [&](const std::vector<Piece>& pieces, int left, int edge, bool editUv,bool copyPass=false,
+                          bool proxy=false) {
+            auto& camera=CameraFor(left ? 1 : 0);
+            auto current=camera;
+            auto& state=capture ? current : camera;
+            const int projection=state.orientation;
+            const auto viewCamera=projectionFor(state,left,edge);
+            const auto& right=viewCamera.right;
+            const auto& up=viewCamera.up;
+            const auto& toward=viewCamera.toward;
             const Vec3 light=Unit(toward+up*.7-right*.55);
             const Vec3 half=clay ? Unit(light+toward) : toward;
-            const auto diagonal = std::max(std::sqrt(Dot(delta, delta)), 1e-8);
-            if (state.fitDiagonal<=0.) state.fitDiagonal=diagonal;
             const auto clipLeft=static_cast<int>(left*resolution),clipRight=static_cast<int>(edge*resolution);
-            const double scale=std::min(edge-left,h-34)*.89*state.zoom/state.fitDiagonal;
-            const TransformProjection viewCamera{right,up,toward,center,factors,
-                {(left+edge)*.5+state.pan.x,h*.54+state.pan.y},diagonal,scale,projection==0};
             const bool placePiece=transform.has_value();
             if (!capture) displayProjections[left ? 1 : 0]=viewCamera;
             if (placePiece && (!transform->copy || transform->pane==(left ? 1 : 0)))
@@ -4826,7 +5363,13 @@ class Window {
                 }
             }
             for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
-                const auto& item = pieces[i];
+                // A previous projected edit can overwrite the original UVs in the proxy.
+                // Use the exact source for that piece when the user returns to Original UV.
+                const auto full=proxy && editUv ? FullPieceIndex(i) : std::size_t{};
+                const auto saved=proxy && editUv ? textureEdits.lower_bound({full,INT_MIN}) : textureEdits.end();
+                const bool pieceProxy=proxy && !(editUv && uvDraft->mapping.projection==magic::UvProjection::Original &&
+                    saved!=textureEdits.end() && saved->first.first==full);
+                const auto& item=proxy && !pieceProxy ? Source()[i] : pieces[i];
                 const bool excluded = region && !PieceInRegion(item, *region);
                 const bool affected=placePiece && transform->Affects(i);
                 if (copyPass && !affected)
@@ -4855,6 +5398,8 @@ class Window {
                 std::size_t faceIndex=0;
                 std::optional<int> previousMaterial;
                 const Surface* material=nullptr;
+                const UvTarget* uvTarget=nullptr;
+                const std::vector<Point2>* uvProjection=nullptr;
                 static const Surface gray{.91,.92,.94},fallback;
                 for (const auto& f : item.faces) {
                     const auto index=faceIndex++;
@@ -4863,10 +5408,11 @@ class Window {
                     if (std::max({p.x,q.x,r.x})<clipLeft || std::min({p.x,q.x,r.x})>=clipRight ||
                             std::max({p.y,q.y,r.y})<0 || std::min({p.y,q.y,r.y})>=target.height)
                         continue;
-                    if (xrayMasks) wireMasks.push_back((*xrayMasks)[index]);
-                    else if (wire)
-                        wireMasks.push_back(editUv && cleanMesh && i<static_cast<int>(preview.structural.size()) && index<preview.structural[i].size() ?
-                            preview.structural[i][index] : 7u);
+                    // Clay triangles outside all sample centers cannot contribute a pixel.
+                    if (clay && !useGpu &&
+                            (std::ceil(std::min({p.x,q.x,r.x})-.5)>std::floor(std::max({p.x,q.x,r.x})-.5) ||
+                             std::ceil(std::min({p.y,q.y,r.y})-.5)>std::floor(std::max({p.y,q.y,r.y})-.5)))
+                        continue;
                     const auto normal = Unit(Cross(ScaleAxes(vertices[b] - vertices[a], factors),
                         ScaleAxes(vertices[c] - vertices[a], factors)));
                     const double shade = excluded ? .88 + .12 * std::abs(Dot(normal, light)) :
@@ -4875,11 +5421,11 @@ class Window {
                         const auto found=model.colors.find(f.material);
                         material=found==model.colors.end() ? &fallback : &found->second;
                         previousMaterial=f.material;
-                    }
-                    const UvTarget* uvTarget=nullptr;
-                    if (editUv && uvDraft) {
-                        const auto match=uvDraft->targets.find({i,f.material});
-                        if (match!=uvDraft->targets.end()) uvTarget=&match->second;
+                        if (editUv && uvDraft) {
+                            const auto match=uvDraft->targets.find({i,f.material});
+                            uvTarget=match==uvDraft->targets.end() ? nullptr : &match->second;
+                            uvProjection=uvTarget && !pieceProxy ? match->second.PreviewProjection(item) : nullptr;
+                        }
                     }
                     const bool edited=uvTarget!=nullptr;
                     const bool highlight = !capture && !cropOpen && !edited && markedPiece;
@@ -4890,11 +5436,17 @@ class Window {
                     const auto rgb=clay && !excluded ? desktop::ClayShade(style,normal,toward,light,half) :
                         (channel(color.r)<<16)|(channel(color.g)<<8)|channel(color.b);
                     const PreviewTriangle triangle{{p,q,r},
-                        edited ? uvTarget->projector.Map(item,uvTarget->baseFaces[index]) : f.uv,
+                        edited ? uvTarget->projector.Map(item,pieceProxy ? f : uvTarget->baseFaces[index],uvProjection) : f.uv,
                         !wire && !xray && !clay && (edited || ((capture || renderQuality!=0) && f.mapped)) &&
                             !excluded && !color.preview.empty() ? &color : nullptr,
                         shade,rgb,i,f.material,clipLeft,clipRight,highlight};
-                    if (useGpu || wire || xray)
+                    if (wire || xray) {
+                        const unsigned char mask=xrayMasks ? (*xrayMasks)[index] :
+                            editUv && cleanMesh && i<static_cast<int>(preview.structural.size()) &&
+                            index<preview.structural[i].size() ? preview.structural[i][index] : 7u;
+                        if (mask) wireTriangles.push_back({{p,q,r},clipLeft,clipRight,mask,highlight});
+                    }
+                    if (useGpu)
                         triangles.push_back(triangle);
                     else
                         triangle.Draw(target);
@@ -4909,11 +5461,12 @@ class Window {
             render(model.pieces, 0, w,false);
         } else {
             const auto& movingMesh=lightweight ? navigation.pieces : preview.mesh;
-            if (Split3D()) {
-                motionProxy=navigating && (lightweight ? navigation.faces : preview.faces)<=original/2;
-                render(motionProxy ? movingMesh : Source(),0,w/2,false);
+            if (Split3D() && !cpuReuse[0] && !reuseCpuOriginal && (!reuseOriginal || softwareUv)) {
+                if (!softwareUv) motionProxy=navigating && (lightweight ? navigation.faces : preview.faces)<=original/2;
+                render(motionProxy ? (softwareUv ? uvMotionMesh : movingMesh) : Source(),0,w/2,false);
             }
-            render(uvDraft ? Source() : movingMesh,Split3D() ? w/2 : 0,w,true);
+            if (!cpuReuse[Split3D() ? 1 : 0])
+                render(uvDraft ? (uvProxy ? uvMotionMesh : Source()) : movingMesh,Split3D() ? w/2 : 0,w,true,false,uvProxy);
             if (transform && transform->copy) {
                 if (Split3D())
                     render(Source(),0,w/2,false,true);
@@ -4921,20 +5474,53 @@ class Window {
             }
         }
         if (useGpu)
-            gpuDrawn = hardwarePreview.Draw(target,triangles,8);
-        if ((useGpu || wire || xray) && !gpuDrawn)
+            gpuDrawn = hardwarePreview.Draw(target,triangles,8,reuseOriginal && gpuFrame);
+        if (useGpu && !gpuDrawn)
             for (const auto& triangle : triangles)
                 triangle.Draw(target);
         if (wire || xray)
-            DrawWires(target,triangles,wireMasks,xray,appearance==Appearance::XRayHidden);
+            DrawWires(target,wireTriangles,xray,appearance==Appearance::XRayHidden);
         if (capture) {
             for (std::size_t i=0;i<target.pixels.size();++i)
                 target.pixels[i]=target.owners[i]<0 ? 0xffffffffu : 0xff000000u|target.pixels[i];
             *capture=std::move(frameImage);
         } else {
+            if (reuseCpuOriginal)
+                CopyPreviewColumns(target,*uvDraft->cpuFrame,0,cpuOriginal.edge);
+            else if (reuseOriginal && !softwareUv) {
+                // Only the edited pane changed. Preserve original color, depth and picking data.
+                CopyPreviewColumns(target,*image,0,static_cast<int>((w/2)*resolution));
+            }
+            for (unsigned i=0;i<cpuReuse.size();++i)
+                if (cpuReuse[i]) CopyPreviewColumns(target,*modelCpuScene->frame,cpuCameras[i].left,cpuCameras[i].edge);
             PaintEnvironment(target,wire);
             gpuFrame=gpuDrawn;
-            image=std::make_unique<Canvas>(std::move(frameImage));
+            image=std::make_shared<Canvas>(std::move(frameImage));
+            uvFrameDirty=false;
+            uvSplitFrame=uvDraft.has_value() && Split3D();
+            if (cacheCpu) {
+                auto& cache=*modelCpuScene;
+                cache.frame=image;
+                cache.cameras=cpuCameras;
+                cache.previewRevision=preview.revision;
+                cache.quality=renderQuality;
+                cache.style=sceneStyle;
+                cache.marked=marked;
+                cache.split=Split3D();
+                cache.factors=factors;
+            }
+            if (softwareUv) {
+                auto& edit=*uvDraft;
+                edit.cpuFrame=image;
+                edit.cpuCamera=cpuOriginal;
+                edit.cpuFactors=factors;
+                edit.cpuMarked=marked;
+                edit.cpuRevision=preview.revision;
+                edit.cpuNavigationRevision=navigation.revision;
+                edit.cpuQuality=renderQuality;
+                edit.cpuProxy=motionProxy;
+                edit.cpuSplit=Split3D();
+            }
         }
     }
 
@@ -5128,10 +5714,13 @@ class Window {
             IntersectClipRect(dc, pane.left + 1, pane.top + 25, pane.right - 1, pane.bottom - 1);
             if (axon && !Ready()) { RestoreDC(dc,clip); continue; }
             const auto& segments=showProposal ? pendingDrawing->after[index] : Plan(projection);
-            const auto locate = [&](Point2 point,unsigned group) {
+            const auto shifted = [&](Point2 point,unsigned group) {
                 if (active && movingAnnotation && group==*movingAnnotation)
                     point = {point.x+annotationDelta.x,point.y+annotationDelta.y};
-                return PlanPoint(point,projection);
+                return point;
+            };
+            const auto locate=[&](Point2 point,unsigned group) {
+                return PlanPoint(shifted(point,group),projection);
             };
             SelectObject(dc,GetStockObject(NULL_PEN));
             for (const auto& fill : DrawingFills(segments)) {
@@ -5145,11 +5734,30 @@ class Window {
                 SelectObject(dc,previousBrush);
                 DeleteObject(brush);
             }
+            const auto rgba=[](COLORREF color) {
+                return Gdiplus::Color(255,GetRValue(color),GetGValue(color),GetBValue(color));
+            };
+            std::optional<Gdiplus::Graphics> smooth;
+            if (enlarged) {
+                smooth.emplace(dc);
+                smooth->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            }
+            Gdiplus::Pen smoothPen(rgba(Ink),1.15f);
             for (std::size_t i = 0; i < segments.size(); ++i) {
                 const auto& segment = segments[i];
                 const bool marked = editing && active && planSelection.count(i);
                 if (segment.filled && !segment.annotation && !marked)
                     continue;
+                if (smooth) {
+                    const auto color=marked ? Accent : segment.rgb<0 ? Ink :
+                        RGB(segment.rgb>>16,(segment.rgb>>8)&255,segment.rgb&255);
+                    smoothPen.SetColor(rgba(color));
+                    smoothPen.SetWidth(marked ? 2.f : 1.15f);
+                    const auto a=PlanPixels(shifted(segment.a,segment.group),projection);
+                    const auto b=PlanPixels(shifted(segment.b,segment.group),projection);
+                    smooth->DrawLine(&smoothPen,float(a.x),float(a.y),float(b.x),float(b.y));
+                    continue;
+                }
                 const auto colored = !marked && segment.rgb >= 0 ? CreatePen(PS_SOLID,1,
                     RGB(segment.rgb>>16,(segment.rgb>>8)&255,segment.rgb&255)) : nullptr;
                 SelectObject(dc, marked ? activePen : colored ? colored : pen);
@@ -5161,6 +5769,18 @@ class Window {
                     DeleteObject(colored);
                 }
             }
+            if (smooth && active && !sketchPoints.empty() && ShapeTool(drawingTool)) {
+                auto points=sketchPoints;
+                if (drawingTool!=Freehand2DId) points.push_back(DrawingPoint(penCursor,true));
+                const auto path=ShapePath(points);
+                smoothPen.SetColor(rgba(Accent));
+                smoothPen.SetWidth(1.6f);
+                for (std::size_t k=1;k<path.size();++k) {
+                    const auto a=PlanPixels(path[k-1],projection),b=PlanPixels(path[k],projection);
+                    smooth->DrawLine(&smoothPen,float(a.x),float(a.y),float(b.x),float(b.y));
+                }
+            }
+            smooth.reset();
             if (enlarged && active && pencil) {
                 const auto a = PlanPoint(*pencil, projection);
                 const auto point=PenPoint(penCursor,penShift,true);
@@ -5178,7 +5798,7 @@ class Window {
                 }
             }
             if (enlarged && active && !selecting && !panningSymbol && snap2D &&
-                    (drawingTool==PencilId || drawingTool==PolylineId) && PtInRect(&pane,penCursor) &&
+                    DrawingLineTool() && drawingTool!=Freehand2DId && PtInRect(&pane,penCursor) &&
                     !(pencil && (ortho || penShift))) {
                 bool snapped=false;
                 const auto candidate=DrawingPoint(penCursor,true,&snapped);
@@ -5288,9 +5908,13 @@ class Window {
             Text(dc, desktop::Tr(L"Editar símbolo 2D"), {22, 20, width - 420, 60}, heading, Ink);
             const wchar_t* hint = L"Roda: zoom  ·  Botão do meio: Pan  ·  Delete: excluir seleção";
             switch (drawingTool) {
-                case PointerId: hint = desktop::Tr(L"Selecione com um clique. Para mover o texto, arraste-o."); break;
+                case PointerId: hint = desktop::Tr(L"Espaço: seleção. Botão direito: repetir. Shift + botão direito: menu."); break;
                 case PencilId: hint = L"Linha: clique nas pontas. Shift trava o ângulo em passos de 45°."; break;
                 case PolylineId: hint = L"Polilinha: Shift trava o ângulo. Enter ou botão direito conclui."; break;
+                case Circle2DId: hint=desktop::Tr(L"Clique no centro e depois na borda do círculo."); break;
+                case Ellipse2DId: case Rectangle2DId: hint=desktop::Tr(L"Clique em dois cantos opostos."); break;
+                case Bezier2DId: hint=desktop::Tr(L"Clique no início, em dois pontos de controle e no fim da curva."); break;
+                case Freehand2DId: hint=desktop::Tr(L"Pressione e arraste para desenhar à mão livre."); break;
                 case EraserId: hint = L"Borracha: clique numa linha ou arraste uma área."; break;
                 case ExtendId: hint = extendSource ? L"Estender: clique na linha que serve de limite." :
                     L"Estender: clique perto da ponta que deseja prolongar."; break;
@@ -5586,7 +6210,7 @@ class Window {
                 L"Arraste a barra de ângulo. Para escolher um pivô, use Vértice e clique no modelo.";
             Text(dc,message,{22,view.bottom+36,view.right,view.bottom+59},smallFont,Muted);
         }
-        if ((!image || transformNeedsRender) && view.bottom > 0 && (cropOpen || !preview.mesh.empty())) {
+        if ((!image || transformNeedsRender || uvFrameDirty) && view.bottom > 0 && (cropOpen || !preview.mesh.empty())) {
             Render3D();
             transformNeedsRender=false;
         }
@@ -5787,13 +6411,13 @@ class Window {
     void ExpandEditor(std::optional<Symbol> projection)
     {
         planSelection.clear();
-        pencil.reset();
-        extendSource.reset();
+        CancelDrawingGesture();
         lasso.clear();
         drawingTool = PointerId;
         selectionMode = PointerId;
         hoveredTool = 0;
         lastTool = PointerId;
+        repeatDrawingCommand=0;
         UpdateToolLabel();
         if (projection) {
             if (uvDraft) EndUvEdit(false);
@@ -6384,7 +7008,7 @@ class Window {
             surface.previewHeight=replacement.previewHeight;
             surface.textureMask=(surface.textureMask&~1)|(replacement.textureMask&1);
         }
-        hardwarePreview.ClearTextures();
+        ClearPreviewTextures();
         EnableWindow(restoreTextures,TRUE);
         RefreshTextureButton();
         Redraw();
@@ -6500,7 +7124,7 @@ class Window {
                     textureSearchOriginals.try_emplace(id,model.colors.at(id));
                     model.colors.at(id) = std::move(surface);
                 }
-            hardwarePreview.ClearTextures();
+            ClearPreviewTextures();
             EnableWindow(restoreTextures,!textureEdits.empty() || !textureSearchOriginals.empty());
             RefreshTextureButton();
             Redraw();
@@ -6533,7 +7157,7 @@ class Window {
 
     void RefreshTextures()
     {
-        hardwarePreview.ClearTextures();
+        ClearPreviewTextures();
         RefreshTextureButton();
         if (appliedRegion)
             for (std::size_t i=0; i<regionIndices.size(); ++i)
@@ -6764,9 +7388,10 @@ class Window {
             PaintChange(dialog);
         }
 
-        void PaintChange(HWND dialog)
+        void PaintChange(HWND dialog, bool cameraChanged=false)
         {
-            owner.image.reset();
+            if (cameraChanged) owner.image.reset();
+            owner.uvFrameDirty=!cameraChanged;
             InvalidateRect(owner.hwnd,&owner.view,FALSE);
             const auto area=Fit({8,348,418,386});
             InvalidateRect(dialog,&area,FALSE);
@@ -6776,9 +7401,13 @@ class Window {
         {
             auto& draft=*owner.uvDraft;
             ++revision;
+            const bool newProjection=settings.projection!=draft.mapping.projection || settings.axis!=draft.mapping.axis;
+            if (newProjection) owner.InvalidateUvScene();
             draft.mapping=settings;
-            for (auto& [key,target] : draft.targets)
+            for (auto& [key,target] : draft.targets) {
+                if (newProjection) target.projected.clear();
                 target.projector=magic::UvProjector(settings,target.projector.bounds);
+            }
         }
 
         void SetMapping(HWND dialog,magic::UvMapping mapping)
@@ -6901,9 +7530,13 @@ class Window {
             if (message==WM_HSCROLL) {
                 for (int i=0;i<4;++i) {
                     if (reinterpret_cast<HWND>(l)!=self->sliders[i]) continue;
+                    const auto code=LOWORD(w);
+                    if (code==TB_THUMBTRACK) draft.sliderTracking=true;
+                    if ((code==TB_THUMBPOSITION || code==TB_ENDTRACK) &&
+                            std::exchange(draft.sliderTracking,false)) self->PaintChange(dialog);
                     auto settings=draft.mapping;
                     settings.*Fields[i]=SendMessageW(self->sliders[i],TBM_GETPOS,0,0)/Step[i];
-                    self->SetMapping(dialog,settings);
+                    if (!magic::SameUvMapping(settings,draft.mapping)) self->SetMapping(dialog,settings);
                     return TRUE;
                 }
             }
@@ -6968,7 +7601,7 @@ class Window {
                         auto texture=ReadTexture(*file);
                         if (texture.png.empty()) self->status=L"Não foi possível ler a imagem selecionada.";
                         else {
-                            self->owner.hardwarePreview.ClearTextures();
+                            self->owner.ClearPreviewTextures();
                             ++self->revision;
                             draft.replacement=std::move(texture);
                             draft.checker=0;
@@ -6988,7 +7621,7 @@ class Window {
                     auto& camera=self->owner.CameraFor(self->owner.Split3D() ? 1 : 0);
                     if (id==Orbit) {camera.orientation=0; camera.azimuth+=.65;}
                     else camera.zoom=std::clamp(camera.zoom*(id==Larger ? 1.25 : .8),.05,50.);
-                    self->PaintChange(dialog);
+                    self->PaintChange(dialog,true);
                     return TRUE;
                 }
                 case IDOK:
@@ -7074,7 +7707,7 @@ class Window {
         SetWindowTextW(mappingMaterialButton,mappingPiece>=0 ? MaterialName(mappingMaterial).c_str() : L"Sem material");
         EnableWindow(mappingMaterialButton,mappingPiece>=0 && !uvDraft);
         EnableWindow(mappingScope,mappingPiece>=0 && !uvDraft);
-        EnableWindow(mappingEdit,mappingPiece>=0);
+        EnableWindow(mappingEdit,mappingPiece>=0 && MeshReady());
     }
 
     void ChooseMappingMaterial()
@@ -7104,7 +7737,7 @@ class Window {
     void EditTextureMapping(int piece,std::size_t full,int material)
     {
         if (uvDraft) EndUvEdit(false);
-        if (piece<0 || full>=model.pieces.size() || !Ready()) return;
+        if (piece<0 || full>=model.pieces.size() || !MeshReady()) return;
         mappingPiece=piece;
         mappingMaterial=material;
         inspectorTab=4;
@@ -7112,6 +7745,8 @@ class Window {
         const auto old=textureEdits.find({full,material});
         const auto settings=old==textureEdits.end() ? magic::UvMapping{} : old->second.mapping;
         uvDraft=UvDraft{piece,material,settings};
+        InvalidateUvScene();
+        StartNavigationMesh();
         const int group=OriginalMaterial(full,material);
         const auto original=model.colors.find(group);
         std::set<int> equivalent{group};
@@ -7162,7 +7797,7 @@ class Window {
         uvPanelWindow=nullptr;
         uvPanel.reset();
         ShowWindow(mappingViewport,SW_HIDE);
-        hardwarePreview.ClearTextures();
+        ClearPreviewTextures();
         auto draft=std::move(*uvDraft);
         uvDraft.reset();
         bool changed=false;
@@ -7985,12 +8620,18 @@ class Window {
         if (ConfirmProjectChanges()) done=true;
     }
 
+    struct ReleaseDialogData {
+        const magic::ReleaseUpdate& release;
+        bool installed=false;
+    };
+
     static INT_PTR CALLBACK ReleaseDialog(HWND dialog,UINT msg,WPARAM w,LPARAM l)
     {
         if (msg==WM_INITDIALOG) {
-            const auto& release=*reinterpret_cast<const magic::ReleaseUpdate*>(l);
+            const auto& data=*reinterpret_cast<const ReleaseDialogData*>(l);
+            const auto& release=data.release;
             desktop::SetDialogTheme(dialog,darkTheme);
-            SetWindowTextW(dialog,desktop::Tr(L"Atualização disponível"));
+            SetWindowTextW(dialog,desktop::Tr(data.installed ? L"Novidades desta versão" : L"Atualização disponível"));
             RECT rect{};
             GetClientRect(dialog,&rect);
             const auto make=[&](const wchar_t* cls,const wchar_t* text,DWORD style,int id,int x,int y,int width,int height) {
@@ -8004,25 +8645,58 @@ class Window {
             auto notes=release.notes.empty() ? std::wstring(desktop::Tr(L"Esta versão não inclui notas.")) : release.notes;
             for (std::size_t at=0;(at=notes.find(L'\n',at))!=notes.npos;at+=2)
                 if (!at || notes[at-1]!=L'\r') notes.insert(at,1,L'\r');
-            make(L"EDIT",notes.c_str(),WS_BORDER|WS_VSCROLL|WS_TABSTOP|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,
-                100,18,43,rect.right-36,rect.bottom-103);
+            if (data.installed)
+                make(L"STATIC",notes.c_str(),SS_NOPREFIX,100,18,43,rect.right-36,rect.bottom-94);
+            else
+                make(L"EDIT",notes.c_str(),WS_BORDER|WS_VSCROLL|WS_TABSTOP|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,
+                    100,18,43,rect.right-36,rect.bottom-103);
             const auto y=rect.bottom-44;
+            if (data.installed) {
+                const auto close=make(L"BUTTON",desktop::Tr(L"Continuar"),BS_OWNERDRAW|WS_TABSTOP,
+                    IDOK,rect.right-132,y,114,29);
+                SetFocus(close);
+                SendMessageW(dialog,DM_SETDEFID,IDOK,0);
+                return FALSE;
+            }
             make(L"BUTTON",desktop::Tr(L"Pular essa versão"),BS_OWNERDRAW|WS_TABSTOP,IDNO,18,y,137,29);
             make(L"BUTTON",desktop::Tr(L"Lembre-me mais tarde"),BS_OWNERDRAW|WS_TABSTOP,IDCANCEL,163,y,161,29);
             make(L"BUTTON",desktop::Tr(L"Atualizar"),BS_OWNERDRAW|WS_TABSTOP,IDYES,rect.right-132,y,114,29);
             return TRUE;
         }
         if (msg==WM_DRAWITEM) {
-            desktop::DialogButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l),darkTheme,desktop::Icon::None,w==IDYES);
+            desktop::DialogButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l),darkTheme,desktop::Icon::None,w==IDYES || w==IDOK);
             return TRUE;
         }
         if (const auto styled=desktop::DialogPalette(dialog,msg,w,l)) return styled;
         if (msg==WM_CLOSE) { EndDialog(dialog,0); return TRUE; }
-        if (msg==WM_COMMAND && (LOWORD(w)==IDYES || LOWORD(w)==IDNO || LOWORD(w)==IDCANCEL)) {
+        if (msg==WM_COMMAND && (LOWORD(w)==IDYES || LOWORD(w)==IDNO || LOWORD(w)==IDCANCEL || LOWORD(w)==IDOK)) {
             EndDialog(dialog,LOWORD(w));
             return TRUE;
         }
         return FALSE;
+    }
+
+    void ShowInstalledNotes()
+    {
+        const auto key=std::wstring(L"Software\\MagicObject\\ReleaseNotes\\")+desktop::Version;
+        HKEY saved{};
+        DWORD disposition{};
+        if (RegCreateKeyExW(HKEY_CURRENT_USER,key.c_str(),0,nullptr,REG_OPTION_NON_VOLATILE,
+                KEY_QUERY_VALUE,nullptr,&saved,&disposition)!=ERROR_SUCCESS) return;
+        RegCloseKey(saved);
+        if (disposition!=REG_CREATED_NEW_KEY) return;
+        magic::ReleaseUpdate release;
+        release.tag=desktop::Version;
+        release.notes=desktop::Tr(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n"
+            L"• Contornos 2D mais contínuos e novas ferramentas de desenho.\n\n"
+            L"• Logo da autoria sem recorte na apresentação do objeto Archicad.");
+        const ReleaseDialogData data{release,true};
+        struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
+        const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_MODALFRAME|DS_CENTER,
+            0,0,0,0,272,132},0,0,0};
+        if (DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&box.header,hwnd,ReleaseDialog,
+                reinterpret_cast<LPARAM>(&data))==-1)
+            RegDeleteKeyW(HKEY_CURRENT_USER,key.c_str());
     }
 
     void ShowRelease()
@@ -8030,8 +8704,9 @@ class Window {
         if (!availableUpdate || updaterDownload.valid() || saving || importWorker.valid() || textureWorker.valid()) return;
         struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
         const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|DS_MODALFRAME|DS_CENTER,0,0,0,0,284,168},0,0,0};
+        const ReleaseDialogData data{*availableUpdate};
         const auto action=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&box.header,hwnd,
-            ReleaseDialog,reinterpret_cast<LPARAM>(&*availableUpdate));
+            ReleaseDialog,reinterpret_cast<LPARAM>(&data));
         if (action==IDNO || action==IDCANCEL) {
             magic::DeferUpdate(*availableUpdate,action==IDNO);
             releaseDismissed=true;
@@ -8248,7 +8923,7 @@ class Window {
             return reinterpret_cast<LRESULT>(background);
         case WM_COMMAND: {
             if (LOWORD(w)==DonateId && HIWORD(w)==BN_CLICKED) {
-                ShellExecuteW(hwnd,L"open",desktop::Repository,nullptr,nullptr,SW_SHOWNORMAL);
+                ShellExecuteW(hwnd,L"open",desktop::SupportPage,nullptr,nullptr,SW_SHOWNORMAL);
                 return 0;
             }
             if (LOWORD(w)==UpdateNoticeId && HIWORD(w)==BN_CLICKED) {
@@ -8600,9 +9275,8 @@ class Window {
             if (id==AxonZoomId && Ready()) ExpandEditor(AxonSymbol);
             if (id==AxonFitId) Fit2D(AxonSymbol);
             if ((id==AxonAxesId || id==AxonCircleId) && enlarged && symbol==AxonSymbol) {
-                drawingTool=id;
-                pencil.reset();
-                extendSource.reset();
+                CancelDrawingGesture();
+                drawingTool=repeatDrawingCommand=id;
                 planSelection.clear();
                 SetFocus(hwnd);
                 InvalidateRect(hwnd,&planView,FALSE);
@@ -8623,10 +9297,7 @@ class Window {
                 const auto selected = PickMenu(rendering, {L"Automático", L"GPU · Direct3D 11", L"CPU"},
                     static_cast<int>(previewMode));
                 const auto next = static_cast<PreviewMode>(selected);
-                if (next == PreviewMode::Cpu || !gpuFrame)
-                    hardwarePreview.Reset();
-                lastPreviewMode = previewMode = next;
-                Redraw();
+                ChangePreviewMode(next);
             }
             if (BN_CLICKED==HIWORD(w) && id==QualityId)
                 QualityMenu();
@@ -8656,7 +9327,8 @@ class Window {
             }
             if (id == UndoId || id == RestorePlanId || id == DeletePlanId)
                 EditPlan(id);
-            if ((id >= SelectToolId && id <= TextId && id != JoinId && id != ExplodeId) || id == PointerId || id==WandId) {
+            if (enlarged && ((id>=SelectToolId && id<=TextId && id!=JoinId && id!=ExplodeId) ||
+                    ShapeTool(id) || id==PointerId || id==WandId)) {
                 if (id == HatchId) {
                     const auto& lines = Plan(symbol);
                     const auto selected = std::find_if(planSelection.begin(),planSelection.end(),[&](std::size_t i) {
@@ -8674,9 +9346,15 @@ class Window {
                         return 0;
                     hatchPattern=*pattern;
                 }
-                drawingTool = id;
-                pencil.reset();
-                extendSource.reset();
+                CancelDrawingGesture();
+                drawingTool=id;
+                if (std::find(LineModes.begin(),LineModes.end(),id)!=LineModes.end()) lineMode=id;
+                if (id!=PointerId && std::find(SelectionModes.begin(),SelectionModes.end(),id)==SelectionModes.end())
+                    repeatDrawingCommand=id;
+                if (id==PointerId) {
+                    selectionMode=PointerId;
+                    SetFocus(hwnd);
+                }
                 if (id == EraserId || id == ExtendId || id == TextId || id == HatchId)
                     planSelection.clear();
                 if (id == TextId) {
@@ -8700,8 +9378,10 @@ class Window {
                 InvalidateRect(orthoTool,nullptr,FALSE);
                 InvalidateRect(hwnd,&planView,FALSE);
             }
-            if (id == JoinId || id == ExplodeId)
+            if (id == JoinId || id == ExplodeId) {
+                if (enlarged && !planSelection.empty()) repeatDrawingCommand=id;
                 EditPlan(id);
+            }
             if (id == CropId) {
                 cropOpen = !cropOpen;
                 if (cropOpen) {
@@ -8849,19 +9529,26 @@ class Window {
             if (!importWorker.valid() && !textureWorker.valid()) ConfirmExit();
             return 0;
         case WM_RBUTTONUP:
-            if (enlarged && PtInRect(&planView,mouse) && !pencil) {
-                DrawingMenu(mouse);
-            } else if (enlarged && drawingTool == PolylineId) {
-                pencil.reset();
-                InvalidateRect(hwnd,&planView,FALSE);
+            if (enlarged && PtInRect(&planView,mouse)) {
+                if (!(w&MK_SHIFT) && drawingTool==Bezier2DId)
+                    SendMessageW(hwnd,WM_COMMAND,PointerId,0);
+                else if ((w&MK_SHIFT) || (!HasDrawingGesture() && !repeatDrawingCommand))
+                    DrawingMenu(mouse);
+                else if (HasDrawingGesture()) {
+                    CancelDrawingGesture();
+                    InvalidateRect(hwnd,&planView,FALSE);
+                } else SendMessageW(hwnd,WM_COMMAND,repeatDrawingCommand,0);
             } else if (!enlarged) {
                 SurfaceMenu(mouse);
             }
             return 0;
         case WM_LBUTTONDBLCLK:
-            if (enlarged && drawingTool==PointerId && Ready() && PtInRect(&planView,mouse))
-                HatchClick(mouse,true);
-            return 0;
+            if (!enlarged || !DrawingLineTool()) {
+                if (enlarged && drawingTool==PointerId && Ready() && PtInRect(&planView,mouse))
+                    HatchClick(mouse,true);
+                return 0;
+            }
+            [[fallthrough]];
         case WM_LBUTTONDOWN:
         case WM_MBUTTONDOWN: {
             if (message==WM_LBUTTONDOWN) {
@@ -8962,6 +9649,10 @@ class Window {
             return 0;
         }
         case WM_MOUSEMOVE:
+            if (freehandDragging) {
+                SampleFreehand(mouse);
+                return 0;
+            }
             if (axonDrag) {
                 axonAzimuth=std::remainder(axonDragStartAngles.x+(mouse.x-axonDrag->x)*.6,360.);
                 axonElevation=std::clamp(axonDragStartAngles.y-(mouse.y-axonDrag->y)*.5,-85.,85.);
@@ -9031,6 +9722,11 @@ class Window {
             return 0;
         case WM_LBUTTONUP:
         case WM_MBUTTONUP:
+            if (freehandDragging && message==WM_LBUTTONUP) {
+                SampleFreehand(mouse,true);
+                CommitShape();
+                return 0;
+            }
             if (axonDrag) {
                 const bool drag=std::abs(mouse.x-axonDrag->x)+std::abs(mouse.y-axonDrag->y)>4;
                 const auto az=axonAzimuth, el=axonElevation;
@@ -9107,6 +9803,10 @@ class Window {
             }
             return 0;
         case WM_CAPTURECHANGED:
+            if (std::exchange(freehandDragging,false)) {
+                sketchPoints.clear();
+                InvalidateRect(hwnd,&planView,FALSE);
+            }
             if (axonDrag) {
                 axonAzimuth=axonDragStartAngles.x;
                 axonElevation=axonDragStartAngles.y;
@@ -9250,6 +9950,7 @@ public:
                 EnableWindow(parent, FALSE);
             ShowWindow(hwnd, SW_SHOW);
             SetFocus(empty ? import : combo);
+            ShowInstalledNotes();
             if (!empty && !PendingTextures().empty())
                 PostMessageW(hwnd,TextureReviewMessage,0,0);
             MSG msg{};
@@ -9268,10 +9969,24 @@ public:
                     SetKeyboardFocus(false);
                     HideTip();
                 }
+                if (msg.message==WM_KEYDOWN && msg.wParam==VK_SPACE && enlarged &&
+                        GetKeyState(VK_CONTROL)>=0 && GetKeyState(VK_MENU)>=0) {
+                    wchar_t kind[24]{};
+                    GetClassNameW(GetFocus(),kind,24);
+                    if (_wcsicmp(kind,L"Edit")!=0) {
+                        if (!(msg.lParam&(1L<<30))) SendMessageW(hwnd,WM_COMMAND,PointerId,0);
+                        continue;
+                    }
+                }
                 if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE &&
                     !SendMessageW(GetFocus(), CB_GETDROPPEDSTATE, 0, 0)) {
                     if (!(msg.lParam & (1L<<30))) {
-                        if (uvDraft) EndUvEdit(false);
+                        if (enlarged) {
+                            if (drawingTool!=PointerId || HasDrawingGesture())
+                                SendMessageW(hwnd,WM_COMMAND,PointerId,0);
+                            if (GetCapture()==hwnd) ReleaseCapture();
+                            InvalidateRect(hwnd,&planView,FALSE);
+                        } else if (uvDraft) EndUvEdit(false);
                         else if (choosingPivotVertex) ApplyAlignment(AlignVertexId);
                         else ConfirmExit();
                     }

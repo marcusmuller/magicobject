@@ -500,7 +500,7 @@ std::vector<char> EncodePixels(const std::vector<std::uint32_t>& pixels,UINT wid
     return result;
 }
 
-void DecodeImage(const std::vector<char>& bytes, Surface& surface, UINT maximumEdge = 0)
+void DecodeImage(const std::vector<char>& bytes, Surface& surface, UINT maximumEdge = 0, UINT maximumHeight = 0)
 {
     if (bytes.empty())
         return;
@@ -527,8 +527,10 @@ void DecodeImage(const std::vector<char>& bytes, Surface& surface, UINT maximumE
         std::uint64_t(width) * height > 64'000'000)
         return;
     ComPtr<IWICBitmapSource> image = converted;
-    if (maximumEdge && std::max(width, height) > maximumEdge) {
-        const double scale = double(maximumEdge) / std::max(width, height);
+    const double scaleToFit = maximumEdge ?
+        std::min(double(maximumEdge)/width,double(maximumHeight ? maximumHeight : maximumEdge)/height) : 1.;
+    if (scaleToFit < 1.) {
+        const double scale = scaleToFit;
         width = std::max(1U, static_cast<UINT>(width * scale));
         height = std::max(1U, static_cast<UINT>(height * scale));
         ComPtr<IWICBitmapScaler> resized;
@@ -896,6 +898,13 @@ Surface DecodeProjectImage(const std::vector<char>& bytes)
 {
     Surface result;
     DecodeImage(bytes,result);
+    return result;
+}
+
+Surface FitReferenceImage(const std::vector<char>& bytes,unsigned width,unsigned height)
+{
+    Surface result;
+    DecodeImage(bytes,result,width,height);
     return result;
 }
 

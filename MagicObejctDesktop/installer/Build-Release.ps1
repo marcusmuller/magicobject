@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$DesktopExe,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [string]$ArtifactPrefix = 'MagicObject-Desktop-v0.1.7-beta'
+    [string]$ArtifactPrefix = 'MagicObject-Desktop-v0.1.8-beta'
 )
 $ErrorActionPreference = 'Stop'
 if ($ArtifactPrefix -notmatch '^MagicObject-Desktop-[A-Za-z0-9.-]+$') {

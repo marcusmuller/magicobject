@@ -310,6 +310,11 @@ UI_STRING(L"Contorno do corte", L"Cut outline", L"Contorno de corte")
 UI_STRING(L"Tipo de linha em corte", L"Section line type", L"Tipo de línea en sección")
 
 UI_STRING(L"Atualização disponível", L"Update available", L"Actualización disponible")
+UI_STRING(L"Novidades desta versão", L"What's new", L"Novedades de esta versión")
+UI_STRING(L"Continuar", L"Continue", L"Continuar")
+UI_STRING(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n• Contornos 2D mais contínuos e novas ferramentas de desenho.\n\n• Logo da autoria sem recorte na apresentação do objeto Archicad.",
+          L"• Smoother orbiting in Clay, X-ray, and UV editing.\n\n• Cleaner 2D contours and new drawing tools.\n\n• Author logos fit the Archicad object presentation without cropping.",
+          L"• Órbita más fluida en Clay, Rayos X y edición UV.\n\n• Contornos 2D más continuos y nuevas herramientas de dibujo.\n\n• Logotipo de autoría sin recortes en la presentación del objeto Archicad.")
 UI_STRING(L"Baixando atualização…", L"Downloading update…", L"Descargando actualización…")
 UI_STRING(L"Esta versão não inclui notas.", L"This release has no notes.", L"Esta versión no incluye notas.")
 UI_STRING(L"Pular essa versão", L"Skip this version", L"Omitir esta versión")
@@ -322,7 +327,22 @@ UI_STRING(L"Iniciar ou pausar a órbita automática em perspectiva", L"Start or 
 UI_STRING(L"Sugestões para a biblioteca", L"Library name suggestions", L"Sugerencias para la biblioteca")
 UI_STRING(L"triângulos na origem", L"source triangles", L"triángulos de origen")
 UI_STRING(L"Doar", L"Donate", L"Donar")
-UI_STRING(L"Abrir a página do MagicObject no GitHub", L"Open the MagicObject page on GitHub", L"Abrir la página de MagicObject en GitHub")
+UI_STRING(L"Linhas e formas", L"Lines and shapes", L"Líneas y formas")
+UI_STRING(L"Círculo", L"Circle", L"Círculo")
+UI_STRING(L"Elipse", L"Ellipse", L"Elipse")
+UI_STRING(L"Retângulo", L"Rectangle", L"Rectángulo")
+UI_STRING(L"Mão livre", L"Freehand", L"Mano alzada")
+UI_STRING(L"Curva de Bézier", L"Bézier curve", L"Curva de Bézier")
+UI_STRING(L"Clique no centro e depois na borda do círculo.", L"Click the center, then the edge.", L"Haz clic en el centro y luego en el borde.")
+UI_STRING(L"Clique em dois cantos opostos.", L"Click two opposite corners.", L"Haz clic en dos esquinas opuestas.")
+UI_STRING(L"Clique no início, em dois pontos de controle e no fim da curva.",
+    L"Click the start, two control points, and the end.",
+    L"Haz clic en el inicio, dos puntos de control y el final.")
+UI_STRING(L"Pressione e arraste para desenhar à mão livre.", L"Click and drag to draw freehand.", L"Haz clic y arrastra para dibujar a mano alzada.")
+UI_STRING(L"Espaço: seleção. Botão direito: repetir. Shift + botão direito: menu.",
+    L"Space: select. Right-click: repeat. Shift + right-click: menu.",
+    L"Espacio: seleccionar. Clic derecho: repetir. Mayús + clic derecho: menú.")
+UI_STRING(L"Abrir a página de apoio no GitHub", L"Open the support page on GitHub", L"Abrir la página de apoyo en GitHub")
 UI_STRING(L"Posição e orientação", L"Position and orientation", L"Posición y orientación")
 UI_STRING(L"Mover", L"Move", L"Mover")
 UI_STRING(L"Girar", L"Rotate", L"Girar")
