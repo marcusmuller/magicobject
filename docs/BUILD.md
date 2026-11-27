@@ -1,6 +1,6 @@
 # Compilar / Build
 
-> Código e downloads disponíveis no lançamento de 8/12/2026. Source code and downloads will be available on 8 December 2026.
+> Código e downloads disponíveis no lançamento de 03/12/2026. Source code and downloads will be available on 3 December 2026.
 
 Use o **Developer PowerShell for VS 2022** para x64, com MSVC, Windows SDK, CMake e Ninja. Instale apenas o toolchain para compilar o núcleo. Os adaptadores externos são opcionais.
 

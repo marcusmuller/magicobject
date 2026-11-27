@@ -1,7 +1,7 @@
 name: Lançamento da beta
 on:
   schedule:
-    - cron: '0,5,10,20,40 13 8 12 *'
+    - cron: '0,5,10,20,40 13 3 12 *'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -23,39 +23,43 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_DATA: ${{ vars.MAGICOBJECT_RELEASE_DATA }}
       VERIFY_ONLY: ${{ inputs.verify_only || false }}
+      STAGING_READ_KEY: ${{ secrets.MAGICOBJECT_EMBARGO_READ_KEY_B64 }}
+      GIT_TERMINAL_PROMPT: '0'
     steps:
-      - name: Conferir horário e estado do lançamento
-        id: gate
+      - name: Conferir embargo, fontes e anexos
         shell: bash
         run: |
           set -euo pipefail
-          target=$(date -u -d '2026-12-08 13:00:00 UTC' +%s)
+          target=$(date -u -d '2026-12-03 13:00:00 UTC' +%s)
           now=$(date -u +%s)
           if [[ "$VERIFY_ONLY" != "true" && ( "$now" -lt "$target" || "$now" -ge "$((target + 172800))" ) ]]; then
-            echo "Fora da janela de publicação. Nenhum conteúdo será publicado."
+            echo "Fora da janela de publicação."
             exit 0
           fi
           test "$GITHUB_REPOSITORY" = marcusmuller/magicobject
-          draft_id=$(jq -er '.DraftId' <<<"$RELEASE_DATA")
-          gh api "repos/$GITHUB_REPOSITORY/releases/$draft_id" > "$RUNNER_TEMP/magicobject-release.json"
-          jq -e --argjson expected "$RELEASE_DATA" '
-            .tag_name == $expected.Tag and .prerelease and
-            ([.assets[] | select(.size > 0 and .state == "uploaded") | {Name:.name,Digest:.digest}] | sort_by(.Name)) ==
-            ($expected.Assets | sort_by(.Name))
-          ' "$RUNNER_TEMP/magicobject-release.json" > /dev/null
-          if jq -e '.draft == false' "$RUNNER_TEMP/magicobject-release.json" > /dev/null; then
-            echo "A pré-release já está publicada."
+          jq -e '
+            [.Releases[].Tag] == ["v0.1.7-beta","v0.1.8-beta"] and
+            all(.Releases[]; (.DraftId|type)=="number" and
+              (.Commit|test("^[a-f0-9]{40}$")) and (.Assets|length)==4)
+          ' <<<"$RELEASE_DATA" >/dev/null
+          pending=()
+          while read -r record; do
+            draft_id=$(jq -r '.DraftId' <<<"$record")
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$draft_id")
+            jq -e --argjson expected "$record" '
+              .tag_name == $expected.Tag and .prerelease and
+              ([.assets[] | select(.size > 0 and .state == "uploaded") | {Name:.name,Digest:.digest}] | sort_by(.Name))
+                 == ($expected.Assets | sort_by(.Name))
+            ' <<<"$release" > /dev/null
+            if jq -e '.draft' <<<"$release" >/dev/null; then
+              pending+=("$draft_id")
+            fi
+          done < <(jq -c '.Releases[]' <<<"$RELEASE_DATA")
+          if [[ "$VERIFY_ONLY" != "true" && "${#pending[@]}" == 0 ]]; then
+            echo "As duas pré-releases já estão públicas."
             exit 0
           fi
-          echo "proceed=true" >> "$GITHUB_OUTPUT"
-      - name: Conferir fontes e publicar se autorizado pelo horário
-        if: steps.gate.outputs.proceed == 'true'
-        env:
-          STAGING_READ_KEY: ${{ secrets.MAGICOBJECT_EMBARGO_READ_KEY_B64 }}
-          GIT_TERMINAL_PROMPT: '0'
-        shell: bash
-        run: |
-          set -euo pipefail
+
           umask 077
           key="$RUNNER_TEMP/magicobject-staging-key"
           known="$RUNNER_TEMP/magicobject-known-hosts"
@@ -67,22 +71,28 @@ jobs:
           git init -q "$RUNNER_TEMP/magicobject-release"
           cd "$RUNNER_TEMP/magicobject-release"
           git fetch -q --no-tags git@github.com:marcusmuller/magicobject-lancamento.git refs/heads/main
-          revision=$(jq -er '.ReleaseCommit' <<<"$RELEASE_DATA")
-          test "$(git rev-parse FETCH_HEAD)" = "$revision"
-          git cat-file -e "$revision:MagicObejctDesktop/src/Main.cpp"
+          first=$(jq -r '.Releases[0].Commit' <<<"$RELEASE_DATA")
+          latest=$(jq -r '.Releases[1].Commit' <<<"$RELEASE_DATA")
+          test "$(git rev-parse FETCH_HEAD)" = "$latest"
+          git merge-base --is-ancestor "$first" "$latest"
+          for revision in "$first" "$latest"; do
+            git cat-file -e "$revision:MagicObejctDesktop/src/Main.cpp"
+          done
           git fetch -q --no-tags https://github.com/marcusmuller/magicobject.git refs/heads/main
-          git merge-base --is-ancestor FETCH_HEAD "$revision"
+          public=$(git rev-parse FETCH_HEAD)
+          git merge-base --is-ancestor "$public" "$latest"
           if [[ "$VERIFY_ONLY" == "true" ]]; then
-            echo "Embargo, leitura privada, histórico e anexos conferidos. Nenhum push foi realizado."
+            echo "Horário, commits, rascunhos e hashes conferidos."
             exit 0
           fi
-          test "$(date -u +%s)" -ge "$(date -u -d '2026-12-08 13:00:00 UTC' +%s)"
-          tag=$(jq -er '.Tag' <<<"$RELEASE_DATA")
+          test "$(date -u +%s)" -ge "$target"
           basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$basic"
           export MAGICOBJECT_PUSH_AUTH="Authorization: Basic $basic"
           git --config-env=http.https://github.com/.extraheader=MAGICOBJECT_PUSH_AUTH push --atomic \
-            https://github.com/marcusmuller/magicobject.git "$revision:refs/heads/main" "$revision:refs/tags/$tag"
-          draft_id=$(jq -er '.DraftId' <<<"$RELEASE_DATA")
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$draft_id" -F draft=false -F prerelease=true \
-            --jq '.html_url'
+            https://github.com/marcusmuller/magicobject.git "$latest:refs/heads/main" \
+            "$first:refs/tags/v0.1.7-beta" "$latest:refs/tags/v0.1.8-beta"
+          for draft_id in "${pending[@]}"; do
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$draft_id" -F draft=false -F prerelease=true \
+              --jq '.html_url'
+          done

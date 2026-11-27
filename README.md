@@ -8,7 +8,7 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 ![Editor do MagicObject com um banco nos painéis de comparação 3D](docs/media/editor.webp)
 
-> **Lançamento da v0.1.7-beta em 8 de dezembro de 2026, às 10h em São Paulo (13h UTC).** A documentação e o banco de exemplo já estão disponíveis. Se o projeto interessar, clique em **Star** no topo do repositório. O código do app e os instaladores chegam na data de lançamento.
+> **Lançamento das versões v0.1.7-beta e v0.1.8-beta em 3 de dezembro de 2026, às 10h em São Paulo (13h UTC).** A documentação e o banco de exemplo já estão disponíveis. Se o projeto interessar, clique em **Star** no topo do repositório. O código do app e os instaladores chegam na data de lançamento.
 
 ## O que você pode fazer
 

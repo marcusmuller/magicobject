@@ -8,7 +8,7 @@ Open a model, compare the original and optimized meshes, and refine materials, m
 
 ![MagicObject editor comparing two 3D views of a stool](docs/media/en/editor.webp)
 
-> **v0.1.7-beta launches 8 December 2026 at 13:00 UTC.** Read the docs and try the original sample files today. Leave a **Star** at the top of this repository if the project interests you. App source and installers will be released on launch day.
+> **v0.1.7-beta and v0.1.8-beta launch on 3 December 2026 at 13:00 UTC.** Read the docs and try the original sample files today. Leave a **Star** at the top of this repository if the project interests you. App source and installers will be released on launch day.
 
 ## Features
 
