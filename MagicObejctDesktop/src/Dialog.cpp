@@ -171,7 +171,27 @@ const wchar_t* ToolName(int id)
 constexpr int EditPlanId = 212, DxfId = 213, UndoId = 214, RestorePlanId = 215, DeletePlanId = 216;
 constexpr int CropId = 217, ApplyCropId = 218, ResetCropId = 219, CameraId = 240, SliderId = 250;
 constexpr int SaveReferenceId=431, CaptureReferenceId=439, ProtectExportId=440, UpdateNoticeId=441, DonateId=442;
-constexpr int DonateHeaderMinWidth=960, DonateWidth=101, OptionsId=449, MenuHeight=32;
+constexpr int DonateHeaderMinWidth=960, DonateWidth=101, OptionsId=449, MenuHeight=25, OptionsWidth=82;
+constexpr int MenuUpdate=101, MenuHelp=102, MenuAbout=103, MenuExit=104, MenuSeparator=105;
+struct OptionsAction {
+    int command;
+    const wchar_t* label;
+    const wchar_t* shortcut;
+    WPARAM key;
+    bool ctrl=false, shift=false, separator=false;
+};
+constexpr OptionsAction OptionsActions[]{
+    {ImportId,L"Abrir modelo",L"Ctrl+O",'O',true},
+    {OpenProjectId,L"Abrir projeto",L"Ctrl+Shift+O",'O',true,true},
+    {BatchId,L"Importar em lote",L"Ctrl+Shift+I",'I',true,true},
+    {SaveProjectId,L"Salvar projeto",L"Ctrl+S",'S',true},
+    {ApplyId,L"Exportar modelo",L"Ctrl+E",'E',true},
+    {DxfId,L"Salvar DXF",L"Ctrl+Shift+D",'D',true,true},
+    {MenuUpdate,L"Buscar atualizações",L"F5",VK_F5,false,false,true},
+    {MenuHelp,L"Ajuda",L"F1",VK_F1},
+    {MenuAbout,L"Sobre",L"",0},
+    {MenuExit,L"Sair",L"Ctrl+Shift+Q",'Q',true,true,true},
+};
 constexpr int TransformActionsId=443, ExportTexturesId=448, TransformActionsHeight=116;
 constexpr int ReferenceId = 256, RemoveReferenceId = 257, UseSelectionId = 258, UnitId = 259;
 constexpr int Footer = 58;
@@ -2038,7 +2058,7 @@ class Window {
             MoveWindow(import, cardLeft+31, height/2 + 43, buttonWidth, 45, TRUE);
             MoveWindow(batch, cardLeft+42+buttonWidth, height/2 + 43, buttonWidth, 45, TRUE);
             if (openProject) MoveWindow(openProject,cardLeft+53+2*buttonWidth,height/2+43,buttonWidth,45,TRUE);
-            MoveWindow(optionsButton,22,2,112,MenuHeight-4,TRUE);
+            MoveWindow(optionsButton,22,1,OptionsWidth,MenuHeight-3,TRUE);
             MoveWindow(donate,width-cardLeft-24-DonateWidth,height/2-111,DonateWidth,34,TRUE);
             MoveWindow(updateNotice,cardLeft,height-44,166,31,TRUE);
             ShowWindow(updateNotice,availableUpdate ? SW_SHOWNA : SW_HIDE);
@@ -2372,7 +2392,7 @@ class Window {
             }
             placements.push_back({updateNotice,235,height-43,166,29,
                 availableUpdate.has_value() && footerRight>=403,std::nullopt});
-            placements.push_back({optionsButton,left,2,112,MenuHeight-4,true,std::nullopt});
+            placements.push_back({optionsButton,left,1,OptionsWidth,MenuHeight-3,true,std::nullopt});
             const bool header=width>=DonateHeaderMinWidth;
             const int donateX=header ? (320+right-493-DonateWidth)/2 : left;
             placements.push_back({donate,donateX,header ? 18+MenuHeight : height-43,DonateWidth,header ? 36 : 29,true,std::nullopt});
@@ -3102,8 +3122,8 @@ class Window {
             DeleteObject(brush);
             wchar_t label[64]{};
             GetWindowTextW(draw.hwndItem,label,64);
-            Text(dc,label,{r.left+10,r.top,r.right-24,r.bottom},normal,Ink);
-            desktop::DrawIcon(dc,desktop::Icon::Chevron,r.right-19,(r.top+r.bottom-12)/2,12);
+            Text(dc,label,{r.left+6,r.top,r.right-14,r.bottom},normal,Ink);
+            desktop::DrawIcon(dc,desktop::Icon::Chevron,r.right-13,(r.top+r.bottom-9)/2,9);
             return;
         }
         const auto kind=GetWindowLongPtrW(draw.hwndItem,GWL_STYLE)&BS_TYPEMASK;
@@ -8804,53 +8824,122 @@ class Window {
         return control;
     }
 
+    static int OptionsShortcut(WPARAM key)
+    {
+        if (GetKeyState(VK_MENU)<0) return 0;
+        const bool ctrl=GetKeyState(VK_CONTROL)<0, shift=GetKeyState(VK_SHIFT)<0;
+        for (const auto& action : OptionsActions)
+            if (action.key==key && action.ctrl==ctrl && action.shift==shift)
+                return action.command;
+        return 0;
+    }
+
+    bool CanRunOptions(int command) const
+    {
+        if (command==MenuUpdate) return !manualReleaseLookup.valid() && !updaterDownload.valid();
+        if (command==MenuHelp || command==MenuAbout || command==MenuExit) return true;
+        const auto button=GetDlgItem(hwnd,command);
+        return !transform && !enlarged && button && IsWindowVisible(button) && IsWindowEnabled(button);
+    }
+
     static LRESULT CALLBACK OptionsRow(HWND row,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR)
     {
+        const auto dialog=GetParent(row);
         if (msg==WM_MOUSEMOVE && GetFocus()!=row) SetFocus(row);
+        if (msg==WM_GETDLGCODE)
+            return DefSubclassProc(row,msg,w,l)|DLGC_WANTARROWS|(w==VK_RETURN ? DLGC_WANTMESSAGE : 0);
+        if (msg==WM_KEYDOWN) {
+            if (w==VK_RETURN) {
+                if (!(l&(1L<<30))) SendMessageW(row,BM_CLICK,0,0);
+                return 0;
+            }
+            if (w==VK_DOWN || w==VK_UP) {
+                if (const auto next=GetNextDlgTabItem(dialog,row,w==VK_UP)) SetFocus(next);
+                return 0;
+            }
+            if (const auto command=OptionsShortcut(w); command && !(l&(1L<<30))) {
+                if (const auto control=GetDlgItem(dialog,command); control && IsWindowEnabled(control))
+                    PostMessageW(dialog,WM_COMMAND,command,reinterpret_cast<LPARAM>(control));
+                return 0;
+            }
+        }
         if (msg==WM_NCDESTROY) RemoveWindowSubclass(row,OptionsRow,id);
         return DefSubclassProc(row,msg,w,l);
     }
 
     static INT_PTR CALLBACK OptionsDialog(HWND dialog,UINT msg,WPARAM w,LPARAM l)
     {
-        constexpr int first=101;
-        constexpr const wchar_t* labels[]{L"Buscar atualizações",L"Ajuda",L"Sobre",L"Sair"};
-        constexpr int count=static_cast<int>(std::size(labels));
         if (msg==WM_INITDIALOG) {
+            const auto& self=*reinterpret_cast<const Window*>(l);
+            SetWindowLongPtrW(dialog,DWLP_USER,l);
             desktop::SetDialogTheme(dialog,darkTheme);
-            const auto anchor=*reinterpret_cast<const RECT*>(l);
-            RECT bounds{},area{};
-            GetWindowRect(dialog,&bounds);
-            GetClientRect(dialog,&area);
+            RECT anchor{};
+            GetWindowRect(self.optionsButton,&anchor);
+            const auto dc=GetDC(dialog);
+            const auto old=SelectObject(dc,GetStockObject(DEFAULT_GUI_FONT));
+            int labelWidth=0, keyWidth=0, height=8;
+            TEXTMETRICW metrics{};
+            GetTextMetricsW(dc,&metrics);
+            const int row=metrics.tmHeight+9;
+            for (const auto& action : OptionsActions) {
+                const auto label=desktop::Tr(action.label);
+                SIZE size{};
+                GetTextExtentPoint32W(dc,label,lstrlenW(label),&size);
+                labelWidth=std::max(labelWidth,static_cast<int>(size.cx));
+                GetTextExtentPoint32W(dc,action.shortcut,lstrlenW(action.shortcut),&size);
+                keyWidth=std::max(keyWidth,static_cast<int>(size.cx));
+                height+=row+(action.separator ? 7 : 0);
+            }
+            SelectObject(dc,old);
+            ReleaseDC(dialog,dc);
             MONITORINFO monitor{sizeof(monitor)};
             GetMonitorInfoW(MonitorFromRect(&anchor,MONITOR_DEFAULTTONEAREST),&monitor);
-            const int height=bounds.bottom-bounds.top;
-            const auto y=anchor.bottom+height<=monitor.rcWork.bottom ? anchor.bottom+3 : anchor.top-height-3;
-            SetWindowPos(dialog,nullptr,anchor.left,y,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
-            const int row=(area.bottom-18)/count;
-            for (int i=0;i<count;++i) {
-                const int top=5+i*row;
-                if (i==count-1)
-                    MenuDialogControl(dialog,L"STATIC",L"",0,SS_ETCHEDHORZ,9,top+3,area.right-18,1);
-                const auto item=MenuDialogControl(dialog,L"BUTTON",desktop::Tr(labels[i]),first+i,BS_OWNERDRAW|WS_TABSTOP,
-                    4,top+(i==count-1 ? 8 : 0),area.right-8,row);
+            const int width=labelWidth+keyWidth+39;
+            RECT bounds{0,0,width,height};
+            AdjustWindowRect(&bounds,WS_POPUP|WS_BORDER|WS_CLIPCHILDREN,FALSE);
+            const int outerWidth=bounds.right-bounds.left, outerHeight=bounds.bottom-bounds.top;
+            const auto x=std::clamp(anchor.left,monitor.rcWork.left,std::max(monitor.rcWork.left,monitor.rcWork.right-outerWidth));
+            const auto y=anchor.bottom+outerHeight<=monitor.rcWork.bottom ? anchor.bottom :
+                std::max(monitor.rcWork.top,anchor.top-outerHeight);
+            SetWindowPos(dialog,nullptr,x,y,outerWidth,outerHeight,SWP_NOZORDER|SWP_NOACTIVATE);
+            int top=4;
+            for (const auto& action : OptionsActions) {
+                if (action.separator) {
+                    MenuDialogControl(dialog,L"STATIC",L"",MenuSeparator,SS_OWNERDRAW,8,top+3,width-16,1);
+                    top+=7;
+                }
+                const DWORD style=BS_OWNERDRAW|WS_TABSTOP|(self.CanRunOptions(action.command) ? 0 : WS_DISABLED);
+                const auto item=MenuDialogControl(dialog,L"BUTTON",desktop::Tr(action.label),action.command,
+                    style,3,top,width-6,row);
                 SetWindowSubclass(item,OptionsRow,1,0);
+                top+=row;
             }
             return TRUE;
         }
-        if (msg==WM_DRAWITEM && w>=first && w<first+count) {
+        if (msg==WM_DRAWITEM) {
             const auto& item=*reinterpret_cast<const DRAWITEMSTRUCT*>(l);
-            const auto brush=CreateSolidBrush(item.itemState&(ODS_FOCUS|ODS_SELECTED) ? HeaderBackground : Paper);
-            FillRect(item.hDC,&item.rcItem,brush);
-            DeleteObject(brush);
-            auto rect=item.rcItem;
-            rect.left+=12;
-            const auto old=SelectObject(item.hDC,GetStockObject(DEFAULT_GUI_FONT));
-            SetBkMode(item.hDC,TRANSPARENT);
-            SetTextColor(item.hDC,Ink);
-            DrawTextW(item.hDC,desktop::Tr(labels[w-first]),-1,&rect,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-            SelectObject(item.hDC,old);
-            return TRUE;
+            if (w==MenuSeparator) {
+                const auto brush=CreateSolidBrush(Border);
+                FillRect(item.hDC,&item.rcItem,brush);
+                DeleteObject(brush);
+                return TRUE;
+            }
+            for (const auto& action : OptionsActions) {
+                if (action.command!=w) continue;
+                const auto brush=CreateSolidBrush(item.itemState&(ODS_FOCUS|ODS_SELECTED) ? HeaderBackground : Paper);
+                FillRect(item.hDC,&item.rcItem,brush);
+                DeleteObject(brush);
+                auto rect=item.rcItem;
+                InflateRect(&rect,-8,0);
+                const auto old=SelectObject(item.hDC,GetStockObject(DEFAULT_GUI_FONT));
+                SetBkMode(item.hDC,TRANSPARENT);
+                SetTextColor(item.hDC,item.itemState&ODS_DISABLED ? Muted : Ink);
+                DrawTextW(item.hDC,desktop::Tr(action.label),-1,&rect,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+                SetTextColor(item.hDC,Muted);
+                DrawTextW(item.hDC,action.shortcut,-1,&rect,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+                SelectObject(item.hDC,old);
+                return TRUE;
+            }
         }
         if (msg==WM_ERASEBKGND) {
             RECT area{};
@@ -8861,11 +8950,14 @@ class Window {
             return TRUE;
         }
         if (const auto reply=desktop::DialogPalette(dialog,msg,w,l)) return reply;
-        const bool command=msg==WM_COMMAND && (LOWORD(w)==IDCANCEL || (LOWORD(w)>=first && LOWORD(w)<first+count));
+        const auto id=LOWORD(w);
+        const auto item=reinterpret_cast<HWND>(l);
+        const bool command=msg==WM_COMMAND && (id==IDCANCEL ||
+            (HIWORD(w)==BN_CLICKED && item && GetDlgItem(dialog,id)==item && IsWindowEnabled(item)));
         const bool dismissed=msg==WM_CLOSE || (msg==WM_ACTIVATE && LOWORD(w)==WA_INACTIVE);
-        if ((command || dismissed) && !GetWindowLongPtrW(dialog,DWLP_USER)) {
-            SetWindowLongPtrW(dialog,DWLP_USER,1);
-            EndDialog(dialog,command ? LOWORD(w) : IDCANCEL);
+        if ((command || dismissed) && GetWindowLongPtrW(dialog,DWLP_USER)) {
+            SetWindowLongPtrW(dialog,DWLP_USER,0);
+            EndDialog(dialog,command ? id : IDCANCEL);
             return TRUE;
         }
         return FALSE;
@@ -8929,31 +9021,39 @@ class Window {
         return FALSE;
     }
 
-    void OpenOptions()
+    void RunOptions(int command)
     {
-        struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
-        const Template options{{WS_POPUP|WS_BORDER|WS_CLIPCHILDREN,0,0,0,0,156,100},0,0,0};
-        RECT anchor{};
-        GetWindowRect(optionsButton,&anchor);
-        const auto choice=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&options.header,hwnd,
-            OptionsDialog,reinterpret_cast<LPARAM>(&anchor));
-        if (choice==101 && !manualReleaseLookup.valid() && !updaterDownload.valid()) {
+        if (!CanRunOptions(command)) return;
+        if (command==MenuUpdate) {
             releaseDismissed=false;
             SetWindowTextW(optionsButton,desktop::Tr(L"Buscando…"));
             manualReleaseLookup=std::async(std::launch::async,magic::CheckForUpdate,false);
             SetTimer(hwnd,UpdateTimer,180,nullptr);
-        } else if (choice==102) {
+        } else if (command==MenuHelp) {
             constexpr wchar_t guidePt[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIA.md";
             constexpr wchar_t guideEn[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIDE.en.md";
             ShellExecuteW(hwnd,L"open",std::wstring_view(desktop::LanguageTag())==L"pt" ? guidePt : guideEn,
                 nullptr,nullptr,SW_SHOWNORMAL);
-        } else if (choice==103) {
+        } else if (command==MenuAbout) {
+            struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
             const Template about{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_CENTER|DS_MODALFRAME,
                 0,0,0,0,243,177},0,0,0};
             DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&about.header,hwnd,AboutDialog,0);
-        } else if (choice==104) {
+        } else if (command==MenuExit) {
             PostMessageW(hwnd,WM_CLOSE,0,0);
+        } else {
+            SendMessageW(hwnd,WM_COMMAND,MAKEWPARAM(command,BN_CLICKED),
+                reinterpret_cast<LPARAM>(GetDlgItem(hwnd,command)));
         }
+    }
+
+    void OpenOptions()
+    {
+        struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
+        const Template options{{WS_POPUP|WS_BORDER|WS_CLIPCHILDREN,0,0,0,0,1,1},0,0,0};
+        const auto command=DialogBoxIndirectParamW(GetModuleHandleW(nullptr),&options.header,hwnd,
+            OptionsDialog,reinterpret_cast<LPARAM>(this));
+        if (command>0 && command!=IDCANCEL) RunOptions(static_cast<int>(command));
     }
 
     static INT_PTR CALLBACK UpdateStatusDialog(HWND dialog,UINT message,WPARAM w,LPARAM l)
@@ -10243,6 +10343,12 @@ public:
                 }
                 if (clayGallery && (msg.hwnd==clayGallery || IsChild(clayGallery,msg.hwnd)) &&
                         IsDialogMessageW(clayGallery,&msg)) continue;
+                if (msg.message==WM_KEYDOWN && (msg.hwnd==hwnd || IsChild(hwnd,msg.hwnd))) {
+                    if (const auto command=OptionsShortcut(msg.wParam); command && CanRunOptions(command)) {
+                        if (!(msg.lParam&(1L<<30))) RunOptions(command);
+                        continue;
+                    }
+                }
                 if (msg.message==WM_KEYDOWN && (msg.wParam==VK_TAB || msg.wParam==VK_SPACE ||
                     (msg.wParam>=VK_LEFT && msg.wParam<=VK_DOWN))) {
                     SetKeyboardFocus(true);

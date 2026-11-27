@@ -5,7 +5,7 @@
 - Órbita mais fluida em Clay, nos dois modos de Raio X e na edição UV de modelos pesados.
 - Galeria Clay flutuante com 18 estilos, prévias renderizadas em estúdio e troca ao vivo na viewport.
 - Contornos 2D mais contínuos, com preservação dos vãos. O editor ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando ativo.
-- Menu Opções no topo para buscar atualizações, abrir a ajuda, consultar a versão e sair. O botão Doar fica no cabeçalho.
+- Menu Opções compacto no topo, com atalhos para abrir modelos e projetos, importar em lote, salvar projetos, exportar modelos e DXF, acessar a ajuda, buscar atualizações e sair. O botão Doar fica no cabeçalho.
 
 ## v0.1.7-beta
 
