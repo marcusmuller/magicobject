@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Mesh.hpp"
+#include "Glb.hpp"
+#include <set>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -68,6 +70,9 @@ struct Choices {
     std::size_t sceneObjects = 0;
     Vec3 scaleFactors{1.,1.,1.};
     std::vector<Piece> pieces;
+    std::map<int,magic::TwinmotionMaps> glbMaps;
+    std::set<unsigned> glbGroups;
+    bool glbTwoSided=false,glbSeparateMaps=false,glbOriginal=false;
     Symbols symbols;
     SymbolFills symbolFills;
     bool replace = true;

@@ -1,5 +1,19 @@
 # Galeria e primeiros passos
 
+## Twinmotion e GLB
+
+1. Abra o OBJ de exemplo e selecione **Twinmotion**. Compare a malha original com a otimizada e escolha qual exportar.
+2. Em **Materiais PBR**, selecione um material. Passe o mouse pela lista para ver na viewport onde ele é usado. Atribua **Cor base**, **Normal**, **Rugosidade** e **Metalicidade** aos canais que precisar.
+3. Defina **GLB** para um arquivo com texturas incorporadas, ou **GLB + mapas** para gravar também as imagens separadas. **Dupla face** é uma propriedade do material e conserva a contagem de triângulos.
+4. Clique em **Exportar**, selecione GLB e importe o resultado no Twinmotion. Confira os canais no destino e use as imagens separadas se precisar atribuí-los manualmente.
+
+![Aba Twinmotion com malha e materiais PBR](media/twinmotion.png)
+
+A engrenagem reúne ambiente, suavização, direção da órbita, renderizador e qualidade. O fundo segue o tema por padrão. Clique no gizmo para orientar a vista, ou arraste-o para orbitar. Na aba **Mapeamento**, passar sobre um material destaca onde ele é usado.
+
+![Mapeamento UV na interface atual](media/mapping-current.png)
+
+
 [English](GUIDE.en.md)
 
 ## Abrir e inspecionar

@@ -65,7 +65,7 @@ public:
               bool reuseDepthRange = false);
     bool UploadScene(const std::vector<PreviewSceneVertex>& vertices,std::vector<PreviewSceneBatch> batches);
     bool DrawScene(Canvas& canvas,const PreviewSceneCamera* cameras,std::size_t count,unsigned anisotropy = 1,
-                   PreviewSceneStyle style={});
+                   PreviewSceneStyle style={},const PreviewSceneStyle* paneStyles=nullptr);
     void ClearScene();
     void ClearTextures();
     void Reset();

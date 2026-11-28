@@ -1,12 +1,14 @@
 # MagicObject Desktop
 
-**Prepare 3D models for architectural libraries. Free for Windows x64.** Version **v0.1.8-beta**.
+**Prepare 3D models for architectural libraries. Free for Windows x64.** Version **v0.1.8.1-beta**.
 
 [Português (Brasil)](README.md) · English · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Support the project](SUPPORT.md#english)
 
 Open a model, compare the original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use MagicObject to prepare Archicad objects, produce a DXF drawing, or reuse your geometry in another tool.
 
-![MagicObject editor comparing two 3D views of a stool](docs/media/en/editor.webp)
+![MagicObject editor showing the Twinmotion tab](docs/media/en/twinmotion.png)
+
+Configure PBR channels by material and export GLB with embedded textures or separate maps. [Twinmotion](docs/GUIDE.en.md#twinmotion-and-glb)
 
 ## Features
 

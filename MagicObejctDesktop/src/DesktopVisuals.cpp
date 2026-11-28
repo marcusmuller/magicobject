@@ -65,12 +65,11 @@ void RoundedPath(GraphicsPath& shape,const RectF& bounds,float radius)
 }
 }
 
-void DrawIcon(HDC dc, Icon icon, int x, int y, int size, bool inverse)
+static void PaintIcon(Graphics& g, Icon icon, int x, int y, int size, bool inverse)
 {
     if (icon==Icon::None)
         return;
     const auto& symbol=symbols[static_cast<unsigned>(icon)];
-    Graphics g(dc);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.TranslateTransform(static_cast<REAL>(x),static_cast<REAL>(y));
     g.ScaleTransform(size/24.f,size/24.f);
@@ -85,6 +84,12 @@ void DrawIcon(HDC dc, Icon icon, int x, int y, int size, bool inverse)
     pen.SetStartCap(LineCapRound);
     pen.SetEndCap(LineCapRound);
     g.DrawPath(&pen,&path);
+}
+
+void DrawIcon(HDC dc, Icon icon, int x, int y, int size, bool inverse)
+{
+    Graphics graphics(dc);
+    PaintIcon(graphics,icon,x,y,size,inverse);
 }
 
 static void PaintMark(Gdiplus::Graphics& g,int x,int y,int size)

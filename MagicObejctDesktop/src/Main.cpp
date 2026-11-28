@@ -155,12 +155,22 @@ claro::Choices BatchOptions(const QueueItem& item,const claro::Model& model,cons
     options.destination=active.destination;
     options.proportional=active.proportional;
     options.author=active.author;
+    if (options.destination==claro::Destination::Glb) {
+        options.glbTwoSided=active.glbTwoSided;
+        options.glbSeparateMaps=active.glbSeparateMaps;
+        options.glbOriginal=active.glbOriginal;
+        if (sameScene || item.file==active.sourceFile) {
+            options.glbMaps=active.glbMaps;
+            options.glbGroups=active.glbGroups;
+        }
+    }
     const auto bounds=claro::Measure(model.pieces);
     const auto origin=claro::AlignedOrigin(bounds,bounds.low,options.alignment);
     options.pieces.reserve(model.pieces.size());
+    const bool originalGlb=options.destination==claro::Destination::Glb && options.glbOriginal;
     for (const auto& part : model.pieces) {
-        auto reduced=claro::Simplify(part,options.detail,model.sourceFormat);
-        if (options.cleanMesh)
+        auto reduced=originalGlb ? part : claro::Simplify(part,options.detail,model.sourceFormat);
+        if (options.cleanMesh && !originalGlb)
             reduced=magic::CleanMesh(reduced);
         for (auto& point : reduced.vertices) {
             point=point-origin;
@@ -184,7 +194,8 @@ void PublishModel(const fs::path& converter,const fs::path& destination,const cl
             magic::SaveLibraryObject(converter,destination,options,model,options.destination==claro::Destination::Lcf,password);
             break;
         case claro::Destination::Glb:
-            magic::SaveGlb(destination,options.pieces,model.colors);
+            magic::ExportTwinmotionGlb(destination,options.pieces,model.colors,options.glbTwoSided,
+                options.glbMaps,options.glbGroups,options.glbSeparateMaps);
             break;
         case claro::Destination::Fbx:
             magic::SaveFbx(destination,options.pieces,model.colors);

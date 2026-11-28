@@ -5,7 +5,7 @@
 #include <regex>
 #include <string>
 
-#define MAGICOBJECT_VERSION L"v0.1.8-beta"
+#define MAGICOBJECT_VERSION L"v0.1.8.1-beta"
 #define MAGICOBJECT_TITLE L"MagicObject Desktop " MAGICOBJECT_VERSION
 
 namespace desktop {

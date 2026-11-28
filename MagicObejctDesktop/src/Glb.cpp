@@ -1,4 +1,6 @@
 #include "Glb.hpp"
+#include "SceneTextures.hpp"
+#include "Import.hpp"
 
 #include <assimp/Exporter.hpp>
 #include <assimp/GltfMaterial.h>
@@ -20,6 +22,28 @@ namespace {
 using claro::Piece;
 using claro::Surface;
 using claro::Vec3;
+
+Surface PackMetallicRoughness(const TwinmotionMaps& maps)
+{
+    const auto& rough=maps.roughness;
+    const auto& metal=maps.metallic;
+    const auto width=std::max(rough.previewWidth,metal.previewWidth);
+    const auto height=std::max(rough.previewHeight,metal.previewHeight);
+    Surface packed;
+    if (!width || !height) return packed;
+    claro::Canvas image(width,height);
+    const auto channel=[&](const Surface& map,int x,int y,std::uint32_t fallback) {
+        if (map.preview.empty()) return fallback;
+        const int mx=x*map.previewWidth/width,my=y*map.previewHeight/height;
+        return (map.preview[std::size_t(my)*map.previewWidth+mx]>>16)&255;
+    };
+    for(int y=0;y<height;++y)
+        for(int x=0;x<width;++x)
+            image.pixels[std::size_t(y)*width+x]=0xffff0000u|(channel(rough,x,y,204)<<8)|channel(metal,x,y,0);
+    packed.png=claro::EncodeReferenceCanvas(image);
+    if (packed.png.empty()) throw std::runtime_error("Falha ao empacotar rugosidade e metalicidade.");
+    return packed;
+}
 
 float Linear(double c)
 {
@@ -50,6 +74,8 @@ struct SceneData {
     aiScene scene;
     const std::map<int, Surface>& surfaces;
     const bool fbx;
+    const bool doubleSided;
+    const std::map<int,TwinmotionMaps>* pbr;
     std::string textureFolder, textureTag;
     std::map<std::pair<int, bool>, unsigned> materialIndices;
     std::vector<std::unique_ptr<aiMaterial>> materials;
@@ -57,8 +83,9 @@ struct SceneData {
     std::vector<std::unique_ptr<aiMesh>> meshes;
     std::vector<std::unique_ptr<aiNode>> nodes;
 
-    SceneData(const std::map<int, Surface>& colors,bool exportFbx,std::string folder,std::string tag) :
-        surfaces(colors),fbx(exportFbx),textureFolder(std::move(folder)),textureTag(std::move(tag))
+    SceneData(const std::map<int, Surface>& colors,bool exportFbx,bool twoSided,std::string folder,std::string tag,
+        const std::map<int,TwinmotionMaps>* maps) :
+        surfaces(colors),fbx(exportFbx),doubleSided(twoSided),pbr(maps),textureFolder(std::move(folder)),textureTag(std::move(tag))
     {
         scene.mRootNode = new aiNode("MagicObejct");
     }
@@ -67,14 +94,19 @@ struct SceneData {
     {
         static const Surface fallback;
         const auto found = surfaces.find(id);
-        const auto& surface = found != surfaces.end() ? found->second : fallback;
+        const auto& source = found != surfaces.end() ? found->second : fallback;
+        const auto extra=pbr ? pbr->find(id) : std::map<int,TwinmotionMaps>::const_iterator{};
+        const bool hasExtra=pbr && extra!=pbr->end();
+        const bool pbrMapped=mapped && hasExtra;
+        const auto& surface=pbrMapped && !extra->second.baseColor.png.empty() ? extra->second.baseColor : source;
         const bool textured = mapped && !surface.png.empty();
-        const auto [key, inserted] = materialIndices.try_emplace({id, textured}, static_cast<unsigned>(materials.size()));
+        const auto [key, inserted] = materialIndices.try_emplace({id,pbrMapped || textured}, static_cast<unsigned>(materials.size()));
         if (!inserted)
             return key->second;
 
         auto material = std::make_unique<aiMaterial>();
-        const aiString name(std::filesystem::path(surface.name).u8string());
+        const auto label=hasExtra && extra->second.foliage ? L"Folhas_"+std::to_wstring(id)+L"_"+source.name : source.name;
+        const aiString name(std::filesystem::path(label).u8string());
         if (name.length)
             material->AddProperty(&name, AI_MATKEY_NAME);
         const aiColor4D color = textured ? aiColor4D(1, 1, 1, 1) :
@@ -82,8 +114,9 @@ struct SceneData {
         material->AddProperty(&color, 1, AI_MATKEY_BASE_COLOR);
         const aiColor3D diffuse(float(surface.r),float(surface.g),float(surface.b));
         material->AddProperty(&diffuse,1,AI_MATKEY_COLOR_DIFFUSE);
-        const float metalness = 0.f, roughness = .8f;
-        const int twoSided = 1;
+        const bool hasMR=pbrMapped && (!extra->second.roughness.preview.empty() || !extra->second.metallic.preview.empty());
+        const float metalness = hasMR ? 1.f : 0.f, roughness = hasMR ? 1.f : .8f;
+        const int twoSided = doubleSided || (hasExtra && extra->second.foliage);
         material->AddProperty(&metalness, 1, AI_MATKEY_METALLIC_FACTOR);
         material->AddProperty(&roughness, 1, AI_MATKEY_ROUGHNESS_FACTOR);
         material->AddProperty(&twoSided, 1, AI_MATKEY_TWOSIDED);
@@ -107,6 +140,16 @@ struct SceneData {
                 material->AddProperty(&mode, AI_MATKEY_GLTF_ALPHAMODE);
                 material->AddProperty(&cutoff, 1, AI_MATKEY_GLTF_ALPHACUTOFF);
             }
+        }
+        if (pbrMapped) {
+            const auto add=[&](const Surface& image,aiTextureType type) {
+                if (image.png.empty()) return;
+                const aiString location("*"+std::to_string(textures.size()));
+                textures.push_back(Embedded(image));
+                material->AddProperty(&location,AI_MATKEY_TEXTURE(type,0));
+            };
+            add(extra->second.normal,aiTextureType_NORMALS);
+            if (hasMR) add(PackMetallicRoughness(extra->second),aiTextureType_DIFFUSE_ROUGHNESS);
         }
         materials.push_back(std::move(material));
         return key->second;
@@ -151,7 +194,7 @@ struct SceneData {
                     const auto coord = group.second ? face.uv[j] : claro::Point2{};
                     const float u = float(coord.x), v = float(coord.y);
                     if (!std::isfinite(u) || !std::isfinite(v))
-                        throw std::runtime_error("O modelo tem coordenadas UV inválidas.");
+                        throw std::runtime_error("O modelo tem coordenadas UV invÃ¡lidas.");
                     const auto [entry, inserted] = indices.try_emplace(
                         Corner{face.v[j], u, v, direction.x, direction.y, direction.z},
                         static_cast<unsigned>(vertices.size()));
@@ -194,7 +237,7 @@ struct SceneData {
     void Finalize()
     {
         if (meshes.empty())
-            throw std::runtime_error("O modelo não contém triângulos para salvar.");
+            throw std::runtime_error("O modelo nÃ£o contÃ©m triÃ¢ngulos para salvar.");
         Transfer(meshes, scene.mNumMeshes, scene.mMeshes);
         Transfer(materials, scene.mNumMaterials, scene.mMaterials);
         Transfer(textures, scene.mNumTextures, scene.mTextures);
@@ -204,16 +247,16 @@ struct SceneData {
 
 }
 
-static void SaveMesh(const std::filesystem::path& destination,const std::vector<Piece>& pieces,
-    const std::map<int,Surface>& surfaces,bool fbx)
+static std::size_t SaveMesh(const std::filesystem::path& destination,const std::vector<Piece>& pieces,
+    const std::map<int,Surface>& surfaces,bool fbx,bool twoSided=true,const std::map<int,TwinmotionMaps>* maps=nullptr)
 {
     GUID id{};
     wchar_t token[40]{};
     if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, token, 40))
-        throw std::runtime_error("Não foi possível preparar o arquivo temporário.");
+        throw std::runtime_error("NÃ£o foi possÃ­vel preparar o arquivo temporÃ¡rio.");
     const auto tag=std::filesystem::path(std::wstring(token+1,36)).u8string();
     const auto assets=destination.stem().wstring()+L".fbm";
-    SceneData data(surfaces,fbx,std::filesystem::path(assets).u8string(),tag);
+    SceneData data(surfaces,fbx,twoSided,std::filesystem::path(assets).u8string(),tag,maps);
     for (std::size_t i = 0; i < pieces.size(); ++i)
         data.AddPiece(pieces[i], i);
     data.Finalize();
@@ -221,7 +264,8 @@ static void SaveMesh(const std::filesystem::path& destination,const std::vector<
     Assimp::Exporter exporter;
     const auto* blob = exporter.ExportToBlob(&data.scene,fbx ? "fbx" : "glb2");
     if (!blob || !blob->size || blob->next)
-        throw std::runtime_error(std::string(fbx ? "Não foi possível gerar o FBX. " : "Não foi possível gerar o GLB. ") + exporter.GetErrorString());
+        throw std::runtime_error(std::string(fbx ? "NÃ£o foi possÃ­vel gerar o FBX. " : "NÃ£o foi possÃ­vel gerar o GLB. ") + exporter.GetErrorString());
+    if (destination.empty()) return blob->size;
     const auto staging = destination.parent_path() / (std::wstring(L"MagicObejct-") + token + L".tmp");
     struct Cleanup {
         const std::filesystem::path& file;
@@ -231,7 +275,7 @@ static void SaveMesh(const std::filesystem::path& destination,const std::vector<
     stream.write(static_cast<const char*>(blob->data), static_cast<std::streamsize>(blob->size));
     stream.close();
     if (!stream)
-        throw std::runtime_error("Não foi possível gravar o modelo temporário.");
+        throw std::runtime_error("NÃ£o foi possÃ­vel gravar o modelo temporÃ¡rio.");
     std::vector<std::filesystem::path> written;
     written.reserve(data.scene.mNumTextures);
     const auto directory=destination.parent_path()/assets;
@@ -247,11 +291,11 @@ static void SaveMesh(const std::filesystem::path& destination,const std::vector<
                 png.write(reinterpret_cast<const char*>(texture.pcData),texture.mWidth);
                 png.close();
                 if (!png)
-                    throw std::runtime_error("Não foi possível salvar as texturas na pasta .fbm.");
+                    throw std::runtime_error("NÃ£o foi possÃ­vel salvar as texturas na pasta .fbm.");
             }
         }
         if (!MoveFileExW(staging.c_str(),destination.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
-            throw std::runtime_error("Não foi possível gravar no destino. Confira o acesso à pasta e feche o arquivo se estiver aberto.");
+            throw std::runtime_error("NÃ£o foi possÃ­vel gravar no destino. Confira o acesso Ã  pasta e feche o arquivo se estiver aberto.");
     } catch (...) {
         std::error_code ignored;
         for (const auto& path : written)
@@ -260,6 +304,62 @@ static void SaveMesh(const std::filesystem::path& destination,const std::vector<
             std::filesystem::remove(directory,ignored);
         throw;
     }
+    return blob->size;
+}
+
+std::size_t ExportTwinmotionGlb(const std::filesystem::path& destination,const std::vector<Piece>& pieces,
+    const std::map<int,Surface>& surfaces,bool twoSided,const std::map<int,TwinmotionMaps>& maps,
+    const std::set<unsigned>& groups,bool separateMaps)
+{
+    if (groups.empty() && !separateMaps)
+        return SaveMesh(destination,pieces,surfaces,false,twoSided,&maps);
+    auto colors=surfaces;
+    auto overrides=maps;
+    auto remapped=groups.empty() ? std::vector<Piece>{} : pieces;
+    std::map<int,int> leafMaterials;
+    int next=-1;
+    for (auto& piece : remapped) {
+        if (!groups.count(piece.sourceObject)) continue;
+        for (auto& face : piece.faces) {
+            const auto [entry,inserted]=leafMaterials.try_emplace(face.material,0);
+            if (inserted) {
+                while (colors.count(next) || overrides.count(next)) --next;
+                entry->second=next--;
+                if (auto found=surfaces.find(face.material); found!=surfaces.end())
+                    colors[entry->second]=found->second;
+                if (auto found=maps.find(face.material); found!=maps.end())
+                    overrides[entry->second]=found->second;
+                overrides[entry->second].foliage=true;
+            }
+            face.material=entry->second;
+        }
+    }
+    const auto& mesh=groups.empty() ? pieces : remapped;
+    const auto bytes=SaveMesh(destination,mesh,colors,false,twoSided,&overrides);
+    if (separateMaps && !destination.empty()) {
+        const auto& file=destination;
+        const auto folder=file.parent_path()/(file.stem().wstring()+L"-Mapas");
+        std::filesystem::create_directory(folder);
+        const auto textures=magic::CollectSceneTextures(mesh,colors);
+        bool complete=magic::WriteSceneTextures(folder,textures)==textures.size();
+        std::set<int> used;
+        for (const auto& piece : mesh)
+            for (const auto& face : piece.faces)
+                if (face.mapped) used.insert(face.material);
+        for (const auto& [key,maps] : overrides) {
+            if (!used.count(key)) continue;
+            auto material=folder/(L"Material-"+std::to_wstring(key));
+            for (const auto& item : {std::pair{&maps.baseColor,L"BaseColor"}, {&maps.normal,L"Normal"},
+                     {&maps.roughness,L"Roughness"},{&maps.metallic,L"Metallic"}}) {
+                if (item.first->png.empty()) continue;
+                const auto subfolder=material/item.second;
+                std::filesystem::create_directories(subfolder);
+                if (magic::WriteSceneTextures(subfolder,{item.first})!=1) complete=false;
+            }
+        }
+        if (!complete) throw std::runtime_error("GLB salvo. Algumas texturas nÃ£o foram gravadas.");
+    }
+    return bytes;
 }
 
 void SaveGlb(const std::filesystem::path& destination,const std::vector<Piece>& pieces,

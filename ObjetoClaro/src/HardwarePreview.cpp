@@ -541,7 +541,7 @@ struct HardwarePreview::Device {
     }
 
     bool DrawScene(Canvas& canvas,const PreviewSceneCamera* cameras,std::size_t count,unsigned anisotropy,
-                   PreviewSceneStyle style)
+                   PreviewSceneStyle style,const PreviewSceneStyle* paneStyles)
     {
         static_assert(offsetof(PreviewSceneCamera,left)==sizeof(float)*24);
         using Mode=PreviewSceneStyle::Mode;
@@ -557,12 +557,13 @@ struct HardwarePreview::Device {
             float camera[24];
             std::array<float,4> color,options,viewport;
         };
-        const auto channel=[&](int shift){return float((style.color>>shift)&255)/255.f;};
-        const auto paint=xray ? (style.dark ? 0x2e5886u : 0xd9eeffu) : style.color;
-        style.color=paint;
-        Constants constants{{},{channel(16),channel(8),channel(0),float(style.dark)},
-            {float(style.mode),style.gloss,style.metal,float(style.iridescent)},{float(width),float(height),0,0}};
+        Constants constants{{},{},{},{float(width),float(height),0,0}};
         const auto update=[&](const PreviewSceneCamera& camera) {
+            const auto current=paneStyles && camera.pane>=1 && camera.pane<=2 ? paneStyles[camera.pane-1] : style;
+            const auto paint=xray ? (current.dark ? 0x2e5886u : 0xd9eeffu) : current.color;
+            const auto channel=[&](int shift){return float((paint>>shift)&255)/255.f;};
+            constants.color={channel(16),channel(8),channel(0),float(current.dark)};
+            constants.options={float(current.mode),current.gloss,current.metal,float(current.iridescent)};
             std::memcpy(constants.camera,&camera,sizeof(constants.camera));
             context->UpdateSubresource(sceneCamera.Get(),0,nullptr,&constants,0,0);
         };
@@ -638,9 +639,9 @@ bool HardwarePreview::UploadScene(const std::vector<PreviewSceneVertex>& mesh,st
 }
 
 bool HardwarePreview::DrawScene(Canvas& canvas,const PreviewSceneCamera* cameras,std::size_t count,unsigned anisotropy,
-                                PreviewSceneStyle style)
+                                PreviewSceneStyle style,const PreviewSceneStyle* paneStyles)
 {
-    return device && device->DrawScene(canvas,cameras,count,anisotropy,style);
+    return device && device->DrawScene(canvas,cameras,count,anisotropy,style,paneStyles);
 }
 
 void HardwarePreview::ClearScene()

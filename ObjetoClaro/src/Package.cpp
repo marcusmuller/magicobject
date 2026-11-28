@@ -37,6 +37,11 @@ std::optional<std::filesystem::path> AskDxfDestination(HWND owner)
     return AskFile(owner, L"Simbolo em planta.dxf", L"Desenho DXF (*.dxf)\0*.dxf\0", L"dxf", L"Salvar símbolo em planta");
 }
 
+std::optional<std::filesystem::path> AskGlbDestination(HWND owner,const std::wstring& suggestion,const wchar_t* title)
+{
+    return AskFile(owner,suggestion,L"glTF Binary (*.glb)\0*.glb\0",L"glb",title);
+}
+
 static std::optional<std::filesystem::path> AskFolder(HWND owner, const wchar_t* title)
 {
     using Microsoft::WRL::ComPtr;

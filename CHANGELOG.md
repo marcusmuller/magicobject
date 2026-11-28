@@ -1,5 +1,20 @@
 # Changelog / Histórico
 
+## v0.1.8.1-beta
+
+### Português (Brasil)
+
+- Aba Twinmotion com escolha da malha original ou otimizada, materiais PBR por canal, dupla face e saída GLB com mapas opcionais.
+- Viewports com ícones, órbita pelo gizmo, Clay por vista e menus gráficos alinhados ao tema.
+- Destaque temporário de materiais no mapeamento UV e em PBR. Painel de edição mais enxuto.
+
+### English
+
+- Twinmotion tab with original or optimized mesh selection, per-channel PBR materials, double-sided materials, and GLB output with optional separate maps.
+- Viewport mode icons, gizmo orbit, per-viewport Clay, and graphics menus matching the app theme.
+- Temporary material highlighting in UV mapping and PBR. Streamlined edit panel.
+
+
 ## v0.1.8-beta
 
 - Órbita mais fluida em Clay, nos dois modos de Raio X e na edição UV de modelos pesados.
