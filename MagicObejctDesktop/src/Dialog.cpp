@@ -1832,10 +1832,9 @@ class Window {
         Tip(environment,desktop::Tr(L"Configurações da viewport"));
         Tip(cleanButton,L"Fundir vértices coincidentes e remover faces repetidas ou degeneradas");
         Tip(orbit,desktop::Tr(L"Iniciar ou pausar a órbita automática em perspectiva"));
-        viewButtons[0]=Control(L"BUTTON",desktop::Tr(L"Única"),BS_AUTORADIOBUTTON|WS_GROUP,CompareId,smallFont,false);
-        viewButtons[1]=Control(L"BUTTON",desktop::Tr(L"Independentes"),BS_AUTORADIOBUTTON,IndependentViewsId,smallFont);
-        viewButtons[2]=Control(L"BUTTON",desktop::Tr(L"Sincronizadas"),BS_AUTORADIOBUTTON,LinkedViewsId,smallFont,false);
-        SendMessageW(viewButtons[1],BM_SETCHECK,BST_CHECKED,0);
+        viewButtons[0]=Control(L"BUTTON",desktop::Tr(L"Única"),BS_OWNERDRAW|WS_GROUP,CompareId,smallFont);
+        viewButtons[1]=Control(L"BUTTON",desktop::Tr(L"Independentes"),BS_OWNERDRAW,IndependentViewsId,smallFont);
+        viewButtons[2]=Control(L"BUTTON",desktop::Tr(L"Sincronizadas"),BS_OWNERDRAW,LinkedViewsId,smallFont);
         Tip(viewButtons[0],desktop::Tr(L"Única"));
         Tip(viewButtons[1],desktop::Tr(L"Independentes"));
         Tip(viewButtons[2],desktop::Tr(L"Sincronizadas"));
@@ -2962,8 +2961,6 @@ class Window {
         if (mode==viewMode || cropOpen || transform) return;
         if (mode==ViewMode::Linked) linkedView=CameraFor(activeView);
         viewMode=mode;
-        for (std::size_t i=0;i<viewButtons.size();++i)
-            SendMessageW(viewButtons[i],BM_SETCHECK,i==static_cast<std::size_t>(mode) ? BST_CHECKED : BST_UNCHECKED,0);
         Layout();
         Redraw();
     }
