@@ -38,7 +38,7 @@ jobs:
           fi
           test "$GITHUB_REPOSITORY" = marcusmuller/magicobject
           jq -e '
-            [.Releases[].Tag] == ["v0.1.7-beta","v0.1.8-beta"] and
+            [.Releases[].Tag] == ["v0.1.7-beta","v0.1.8-beta","v0.1.8.1-beta"] and
             all(.Releases[]; (.DraftId|type)=="number" and
               (.Commit|test("^[a-f0-9]{40}$")) and (.Assets|length)==4)
           ' <<<"$RELEASE_DATA" >/dev/null
@@ -56,7 +56,7 @@ jobs:
             fi
           done < <(jq -c '.Releases[]' <<<"$RELEASE_DATA")
           if [[ "$VERIFY_ONLY" != "true" && "${#pending[@]}" == 0 ]]; then
-            echo "As duas pré-releases já estão públicas."
+            echo "As pré-releases já estão públicas."
             exit 0
           fi
 
@@ -71,13 +71,14 @@ jobs:
           git init -q "$RUNNER_TEMP/magicobject-release"
           cd "$RUNNER_TEMP/magicobject-release"
           git fetch -q --no-tags git@github.com:marcusmuller/magicobject-lancamento.git refs/heads/main
-          first=$(jq -r '.Releases[0].Commit' <<<"$RELEASE_DATA")
-          latest=$(jq -r '.Releases[1].Commit' <<<"$RELEASE_DATA")
+          latest=$(jq -r '.Releases[-1].Commit' <<<"$RELEASE_DATA")
           test "$(git rev-parse FETCH_HEAD)" = "$latest"
-          git merge-base --is-ancestor "$first" "$latest"
-          for revision in "$first" "$latest"; do
+          refs=()
+          while IFS=$'\t' read -r tag revision; do
+            git merge-base --is-ancestor "$revision" "$latest"
             git cat-file -e "$revision:MagicObejctDesktop/src/Main.cpp"
-          done
+            refs+=("$revision:refs/tags/$tag")
+          done < <(jq -r '.Releases[] | [.Tag,.Commit] | @tsv' <<<"$RELEASE_DATA")
           git fetch -q --no-tags https://github.com/marcusmuller/magicobject.git refs/heads/main
           public=$(git rev-parse FETCH_HEAD)
           git merge-base --is-ancestor "$public" "$latest"
@@ -91,7 +92,7 @@ jobs:
           export MAGICOBJECT_PUSH_AUTH="Authorization: Basic $basic"
           git --config-env=http.https://github.com/.extraheader=MAGICOBJECT_PUSH_AUTH push --atomic \
             https://github.com/marcusmuller/magicobject.git "$latest:refs/heads/main" \
-            "$first:refs/tags/v0.1.7-beta" "$latest:refs/tags/v0.1.8-beta"
+            "${refs[@]}"
           for draft_id in "${pending[@]}"; do
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$draft_id" -F draft=false -F prerelease=true \
               --jq '.html_url'
