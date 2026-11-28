@@ -22,6 +22,8 @@
 - Contornos 2D mais contínuos, com preservação dos vãos. O editor ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando ativo.
 - Menu Opções compacto no topo, com atalhos para abrir modelos e projetos, importar em lote, salvar projetos, exportar modelos e DXF, acessar a ajuda, buscar atualizações e sair. O botão Doar fica no cabeçalho.
 
+**English**. Smoother Clay, X-ray, and UV editing on heavy meshes. Floating Clay gallery with 18 studio-rendered presets. More continuous 2D outlines, plus circle, ellipse, rectangle, freehand, and Bézier tools. Space selects and Esc cancels the active drawing command. A compact Options menu gathers the main commands and shortcuts.
+
 ## v0.1.7-beta
 
 Primeira beta pública para Windows x64, preparada a partir da Correção 07.

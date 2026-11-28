@@ -6,7 +6,9 @@ Português (Brasil) · [English](README.en.md) · [Downloads](https://github.com
 
 Abra um modelo, compare a malha original com a otimizada e refine materiais, medidas e símbolos 2D antes de exportar. Use o MagicObject para preparar objetos para o Archicad, criar um DXF de documentação ou reaproveitar a geometria em outras ferramentas.
 
-![Editor do MagicObject com um banco nos painéis de comparação 3D](docs/media/editor.webp)
+![Editor do MagicObject com a aba Twinmotion](docs/media/twinmotion.png)
+
+Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIA.md#twinmotion-e-glb)
 
 ## O que você pode fazer
 
