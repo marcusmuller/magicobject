@@ -345,7 +345,7 @@ std::size_t ExportTwinmotionGlb(const std::filesystem::path& destination,const s
     const auto bytes=SaveMesh(destination,mesh,colors,false,twoSided,&overrides);
     if (separateMaps && !destination.empty()) {
         const auto& file=destination;
-        const auto folder=file.parent_path()/(file.stem().wstring()+L"-Mapas");
+        const auto folder=file.parent_path()/(file.stem().wstring()+L"-Maps");
         std::filesystem::create_directory(folder);
         const auto textures=magic::CollectSceneTextures(mesh,colors);
         bool complete=magic::WriteSceneTextures(folder,textures)==textures.size();

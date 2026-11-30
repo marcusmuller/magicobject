@@ -40,7 +40,7 @@ When you download a newer installer manually, it detects the installation regist
 
 ## SketchUp (experimental SKP import)
 
-After installing MagicObject, open Ferramentas → SKP → Configurar-SKP.cmd or accept the prompt when opening an SKP with missing components. Setup requires the official Trimble ZIP and internet access and builds the reader locally. Allow about 2 GB or more if the C++ tools are missing. To skip this setup, export as DAE from SketchUp. [Setup guide](docs/GUIDE.en.md#open-skp-files-directly)
+After installing MagicObject, open `Tools\SKP\Configure-SKP.cmd` or accept the prompt when opening an SKP with missing components. Setup requires the official Trimble ZIP and internet access and builds the reader locally. Allow about 2 GB or more if the C++ tools are missing. To skip this setup, export as DAE from SketchUp. [Setup guide](docs/GUIDE.en.md#open-skp-files-directly)
 
 ## Support MagicObject
 

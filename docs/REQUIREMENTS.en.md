@@ -1,6 +1,6 @@
 # Formats and requirements
 
-[Português (Brasil)](REQUISITOS.md)
+[Português (Brasil)](REQUIREMENTS.pt-BR.md)
 
 ## Windows
 
@@ -22,6 +22,6 @@ Use DXF for 2D symbols and optional 3D faces, GLB or FBX for common mesh exchang
 
 Keep a working copy of your library. Check units, pens, fills, and details after import and export. Complex library objects, missing maps and DXF display depend on the originating and receiving tools. Review generated AI suggestions before applying them.
 
-[Licensing details for SKP and RFA integrations](INTEGRACOES.md#english)
+[Licensing details for SKP and RFA integrations](INTEGRATIONS.md#english)
 
 

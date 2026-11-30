@@ -9733,7 +9733,7 @@ class Window {
             manualReleaseLookup=std::async(std::launch::async,magic::CheckForUpdate,false);
             SetTimer(hwnd,UpdateTimer,180,nullptr);
         } else if (command==MenuHelp) {
-            constexpr wchar_t guidePt[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIA.md";
+            constexpr wchar_t guidePt[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIDE.pt-BR.md";
             constexpr wchar_t guideEn[]=L"https://github.com/marcusmuller/magicobject/blob/main/docs/GUIDE.en.md";
             ShellExecuteW(hwnd,L"open",std::wstring_view(desktop::LanguageTag())==L"pt" ? guidePt : guideEn,
                 nullptr,nullptr,SW_SHOWNORMAL);

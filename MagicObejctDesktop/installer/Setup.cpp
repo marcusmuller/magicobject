@@ -7,6 +7,7 @@
 #include <thread>
 #include "../src/DesktopVisuals.hpp"
 #include "../src/Version.hpp"
+#include "../src/SketchUpPaths.hpp"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -50,7 +51,7 @@ constexpr const wchar_t* SdkSkipped[]{L"MagicObject instalado. Os componentes da
 constexpr const wchar_t* SdkPreserved[]{L"Configuração ignorada. O leitor SKP existente foi mantido.",L"SKP setup skipped. The existing reader was kept.",L"Configuración omitida. Se conservó el lector SKP existente."};
 constexpr const wchar_t* SdkReady[]{L"Instalação concluída. Importação de SKP pronta.",L"Installation complete. SKP import is ready.",L"Instalación completada. La importación SKP está lista."};
 constexpr const wchar_t* SdkFailed[]{L"SKP não configurado. Confira o ZIP e os avisos da Microsoft ou pule esta etapa.",L"SKP setup failed. Check the ZIP and Microsoft installer messages, or skip this step.",L"No se configuró SKP. Revisa el ZIP y los mensajes de Microsoft u omite este paso."};
-constexpr const wchar_t* SdkRestart[]{L"Reinicie o Windows. Depois abra Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Restart Windows, then open Ferramentas\\SKP\\Configurar-SKP.cmd.",L"Reinicia Windows y abre Ferramentas\\SKP\\Configurar-SKP.cmd."};
+constexpr const wchar_t* SdkRestart[]{L"Reinicie o Windows. Depois abra Tools\\SKP\\Configure-SKP.cmd.",L"Restart Windows, then open Tools\\SKP\\Configure-SKP.cmd.",L"Reinicia Windows y abre Tools\\SKP\\Configure-SKP.cmd."};
 constexpr const wchar_t* Repair[]{L"Reparar",L"Repair",L"Reparar"};
 constexpr const wchar_t* Update[]{L"Atualizar",L"Update",L"Actualizar"};
 constexpr const wchar_t* UpdateFound[]{
@@ -274,7 +275,8 @@ DWORD ConfigureReader(const fs::path& app,const fs::path& zip)
     wchar_t system[MAX_PATH]{};
     if (!GetSystemDirectoryW(system,ARRAYSIZE(system))) return 1;
     const auto powershell=fs::path(system)/L"WindowsPowerShell"/L"v1.0"/L"powershell.exe";
-    const auto helper=app/L"Ferramentas"/L"SKP"/L"Configurar-SKP.ps1";
+    const auto helper=FindSketchUpSetupScript(app);
+    if (helper.empty()) return 1;
     auto command=L"\""+powershell.wstring()+L"\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+
         helper.wstring()+L"\" -InstallTools -SdkZip \""+zip.wstring()+L"\"";
     STARTUPINFOW startup{};

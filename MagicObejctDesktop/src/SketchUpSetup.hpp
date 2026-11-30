@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include "Language.hpp"
+#include "SketchUpPaths.hpp"
 
 inline std::filesystem::path SketchUpProgramFolder()
 {
@@ -33,7 +34,7 @@ inline bool SketchUpReaderMissing(const std::filesystem::path& path)
 inline void RequireSketchUpReader(const std::filesystem::path& path)
 {
     if (SketchUpReaderMissing(path))
-        throw std::runtime_error("Os componentes do SketchUp estão ausentes. Use Ferramentas\\SKP\\Configurar-SKP.cmd com o ZIP oficial da Trimble ou importe o modelo em DAE.");
+        throw std::runtime_error("Os componentes do SketchUp estão ausentes. Use Tools\\SKP\\Configure-SKP.cmd com o ZIP oficial da Trimble ou importe o modelo em DAE.");
 }
 
 inline bool OfferSketchUpSetup(HWND owner,const std::filesystem::path& path)
@@ -43,7 +44,7 @@ inline bool OfferSketchUpSetup(HWND owner,const std::filesystem::path& path)
             desktop::Tr(L"Importação de SKP"),MB_YESNO|MB_ICONINFORMATION|MB_DEFBUTTON2)!=IDYES)
         return false;
     const auto app=SketchUpProgramFolder();
-    const auto script=app/L"Ferramentas"/L"SKP"/L"Configurar-SKP.ps1";
+    const auto script=FindSketchUpSetupScript(app);
     std::error_code error;
     wchar_t system[MAX_PATH]{};
     if (!app.empty() && std::filesystem::is_regular_file(script,error) && GetSystemDirectoryW(system,ARRAYSIZE(system))) {

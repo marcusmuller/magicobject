@@ -16,7 +16,7 @@ The gear menu groups environment, edge smoothing, orbit direction, renderer, and
 ![UV mapping in the current English interface](media/en/mapping-current.png)
 
 
-[Português (Brasil)](GUIA.md)
+[Português (Brasil)](GUIDE.pt-BR.md)
 
 ## Open and inspect
 
@@ -59,13 +59,13 @@ The installer sets up the reader. You supply the official Trimble ZIP under the 
 3. This reader is experimental. Allow internet access and roughly 30 seconds to two minutes for the local build. The script reuses the x64 C++ compiler and Windows SDK if available. Otherwise, it requests just those components from the official Microsoft installer. Allow about 2 GB or more and extra time for the download and installation. Approve the installation if Windows prompts you. If a restart is required, restart and run the helper again.
 4. When the helper displays **SKP is ready**, open MagicObject, click **Open model** and select the SKP file.
 
-For an existing or portable installation, double-click **Ferramentas → SKP → Configurar-SKP.cmd** in the program folder. You can also try to open the SKP in the app and accept the experimental setup prompt. Open the file again after setup finishes. From Command Prompt in that folder, you can also pass the ZIP directly:
+For an existing or portable installation, double-click **Tools\SKP\Configure-SKP.cmd** in the program folder. You can also try to open the SKP in the app and accept the experimental setup prompt. Open the file again after setup finishes. From Command Prompt in that folder, you can also pass the ZIP directly:
 
 ~~~cmd
-"Ferramentas\SKP\Configurar-SKP.cmd" -SdkZip "C:\Downloads\SketchUp-SDK-Windows.zip"
+"Tools\SKP\Configure-SKP.cmd" -SdkZip "C:\Downloads\SketchUp-SDK-Windows.zip"
 ~~~
 
-[Integration terms](INTEGRACOES.md#english) · [Microsoft C++ Build Tools](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio)
+[Integration terms](INTEGRATIONS.md#english) · [Microsoft C++ Build Tools](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio)
 
 ## Bring in a SketchUp model as DAE
 

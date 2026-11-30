@@ -8,7 +8,7 @@ Abra um modelo, compare a malha original com a otimizada e refine materiais, med
 
 ![Editor do MagicObject com a aba Twinmotion](docs/media/twinmotion.png)
 
-Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIA.md#twinmotion-e-glb)
+Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIDE.pt-BR.md#twinmotion-e-glb)
 
 > **Twinmotion experimental.** Alguns modelos ou mapas podem não funcionar como esperado. A versão do Twinmotion pode afetar a importação. Use **GLB + mapas** para levar os PNGs separados, se necessário.
 
@@ -30,7 +30,7 @@ Configure canais PBR por material e exporte GLB com texturas incorporadas ou map
 
 ![Órbita automática em torno do modelo na viewport](docs/media/auto-orbita.gif)
 
-[Galeria e tutoriais](docs/GUIA.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUISITOS.md) · [Compilar](docs/BUILD.md)
+[Galeria e tutoriais](docs/GUIDE.pt-BR.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUIREMENTS.pt-BR.md) · [Compilar](docs/BUILD.md)
 
 ## Atualizações
 
@@ -40,11 +40,11 @@ Se você baixar um instalador mais novo manualmente, ele reconhece a instalaçã
 
 ## Pré-requisitos
 
-O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUISITOS.md) antes de escolher o formato.
+O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUIREMENTS.pt-BR.md) antes de escolher o formato.
 
 ## SketchUp (SKP experimental)
 
-Após instalar o MagicObject, use Ferramentas → SKP → Configurar-SKP.cmd ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIA.md#abrir-skp-direto)
+Após instalar o MagicObject, use `Tools\SKP\Configure-SKP.cmd` ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIDE.pt-BR.md#abrir-skp-direto)
 
 ## Ajude a manter o MagicObject
 
