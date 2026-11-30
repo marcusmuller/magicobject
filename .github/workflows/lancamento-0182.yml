@@ -1,0 +1,91 @@
+name: Lançamento v0.1.8.2-beta
+on:
+  schedule:
+    - cron: '0,5,10,20,40 11 10 12 *'
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Conferir fontes e anexos sem publicar
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+concurrency:
+  group: magicobject-beta-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_DATA: ${{ vars.MAGICOBJECT_RELEASE_0182_DATA }}
+      STAGING_READ_KEY: ${{ secrets.MAGICOBJECT_EMBARGO_READ_KEY_B64 }}
+      VERIFY_ONLY: ${{ inputs.verify_only || false }}
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - name: Validar o embargo e publicar
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=$(date -u -d '2026-12-10 11:00:00 UTC' +%s)
+          now=$(date -u +%s)
+          if [[ "$VERIFY_ONLY" != true && ( "$now" -lt "$target" || "$now" -ge "$((target + 172800))" ) ]]; then
+            echo "Fora da janela de publicação."
+            exit 0
+          fi
+          test "$GITHUB_REPOSITORY" = marcusmuller/magicobject
+          tag=v0.1.8.2-beta
+          jq -e --arg tag "$tag" '
+            .Tag == $tag and (.DraftId | type) == "number" and
+            (.Commit | test("^[a-f0-9]{40}$")) and (.Base | test("^[a-f0-9]{40}$")) and
+            (.Assets | length) == 4 and all(.Assets[]; .Digest | test("^sha256:[a-f0-9]{64}$"))
+          ' <<<"$RELEASE_DATA" >/dev/null
+          draft_id=$(jq -r .DraftId <<<"$RELEASE_DATA")
+          revision=$(jq -r .Commit <<<"$RELEASE_DATA")
+          base=$(jq -r .Base <<<"$RELEASE_DATA")
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$draft_id")
+          jq -e --argjson expected "$RELEASE_DATA" '
+            .tag_name == $expected.Tag and .prerelease and
+            ([.assets[] | select(.size > 0 and .state == "uploaded") |
+              {Name:.name,Digest:.digest}] | sort_by(.Name)) == ($expected.Assets | sort_by(.Name))
+          ' <<<"$release" >/dev/null
+          if [[ "$VERIFY_ONLY" != true ]] && jq -e '.draft == false' <<<"$release" >/dev/null; then
+            echo "Pré-release já pública."
+            exit 0
+          fi
+
+          umask 077
+          key="$RUNNER_TEMP/magicobject-0182-key"
+          known="$RUNNER_TEMP/magicobject-0182-known-hosts"
+          trap 'rm -f "$key" "$known"' EXIT
+          printf '%s' "$STAGING_READ_KEY" | tr -d '[:space:]' | base64 --decode > "$key"
+          gh api meta --jq '.ssh_keys[] | select(startswith("ssh-ed25519 ")) | "github.com " + .' > "$known"
+          test -s "$known"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known"
+          git init -q "$RUNNER_TEMP/magicobject-0182"
+          cd "$RUNNER_TEMP/magicobject-0182"
+          git fetch -q --no-tags git@github.com:marcusmuller/magicobject-lancamento.git refs/heads/v0182
+          test "$(git rev-parse FETCH_HEAD)" = "$revision"
+          git merge-base --is-ancestor "$base" "$revision"
+          git show "$revision:MagicObejctDesktop/src/Version.hpp" | grep -F 'L"v0.1.8.2-beta"'
+          git fetch -q --no-tags https://github.com/marcusmuller/magicobject.git refs/heads/main
+          public=$(git rev-parse FETCH_HEAD)
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            echo "Versão, fontes privadas, rascunho e hashes conferidos."
+            exit 0
+          fi
+          git merge-base --is-ancestor "$base" "$public"
+          git switch --detach "$public"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-edit "$revision"
+          publish=$(git rev-parse HEAD)
+          git diff --quiet "$public" "$publish" -- .github/workflows
+          test "$(date -u +%s)" -ge "$target"
+          basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          export MAGICOBJECT_PUSH_AUTH="Authorization: Basic $basic"
+          git --config-env=http.https://github.com/.extraheader=MAGICOBJECT_PUSH_AUTH push --atomic \
+            https://github.com/marcusmuller/magicobject.git "$publish:refs/heads/main" "$revision:refs/tags/$tag"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$draft_id" -F draft=false -F prerelease=true --jq '.html_url'

@@ -81,7 +81,10 @@ jobs:
           done < <(jq -r '.Releases[] | [.Tag,.Commit] | @tsv' <<<"$RELEASE_DATA")
           git fetch -q --no-tags https://github.com/marcusmuller/magicobject.git refs/heads/main
           public=$(git rev-parse FETCH_HEAD)
-          git merge-base --is-ancestor "$public" "$latest"
+          git switch --detach "$public"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-edit "$latest"
+          publish=$(git rev-parse HEAD)
+          git diff --quiet "$public" "$publish" -- .github/workflows
           if [[ "$VERIFY_ONLY" == "true" ]]; then
             echo "Horário, commits, rascunhos e hashes conferidos."
             exit 0
@@ -91,7 +94,7 @@ jobs:
           echo "::add-mask::$basic"
           export MAGICOBJECT_PUSH_AUTH="Authorization: Basic $basic"
           git --config-env=http.https://github.com/.extraheader=MAGICOBJECT_PUSH_AUTH push --atomic \
-            https://github.com/marcusmuller/magicobject.git "$latest:refs/heads/main" \
+            https://github.com/marcusmuller/magicobject.git "$publish:refs/heads/main" \
             "${refs[@]}"
           for draft_id in "${pending[@]}"; do
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$draft_id" -F draft=false -F prerelease=true \
