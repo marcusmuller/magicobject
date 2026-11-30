@@ -489,6 +489,21 @@ std::vector<Piece> SplitShells(Piece source)
     return result;
 }
 
+std::uint32_t PackNormal(Vec3 normal)
+{
+    if (!std::isfinite(normal.x) || !std::isfinite(normal.y) || !std::isfinite(normal.z) || Dot(normal,normal)<1e-16)
+        return 0;
+    normal=Unit(normal);
+    const auto encode=[](double x) { return std::uint32_t(std::lround(std::clamp(x,-1.,1.)*511.+512.)); };
+    return encode(normal.x)|(encode(normal.y)<<10)|(encode(normal.z)<<20);
+}
+
+Vec3 UnpackNormal(std::uint32_t normal)
+{
+    const auto decode=[](unsigned x) { return (double(x&1023u)-512.)/511.; };
+    return normal ? Unit({decode(normal),decode(normal>>10),decode(normal>>20)}) : Vec3{};
+}
+
 Piece Simplify(const Piece& source, Detail level, std::wstring_view sourceFormat)
 {
     if (level == Detail::Original || source.faces.size() < 8)
@@ -518,17 +533,17 @@ Piece Simplify(const Piece& source, Detail level, std::wstring_view sourceFormat
     std::vector<Triangle> faces;
     for (const auto& [group, input] : groups) {
         const auto [material, mapped] = group;
-        std::vector<unsigned> indices, originalVertex;
+        std::vector<unsigned> indices, originalVertex, normals;
         std::vector<unsigned char> locks;
         std::vector<Point2> coordinates;
         std::vector<float> positions, uv;
-        std::map<std::tuple<unsigned, long long, long long>, unsigned> vertices;
+        std::map<std::tuple<unsigned, long long, long long,std::uint32_t>, unsigned> vertices;
         for (const auto* face : input) {
             for (int i = 0; i < 3; ++i) {
                 const auto index = face->v[i];
                 const auto t = face->uv[i];
                 const auto precision=sketchUp ? 1e5 : 1e7;
-                const auto key = std::make_tuple(index, std::llround(t.x * precision), std::llround(t.y * precision));
+                const auto key = std::make_tuple(index, std::llround(t.x * precision), std::llround(t.y * precision),face->normals[i]);
                 const auto [found, inserted] = vertices.try_emplace(key, static_cast<unsigned>(originalVertex.size()));
                 if (inserted) {
                     const auto v = source.vertices[index] - origin;
@@ -536,6 +551,7 @@ Piece Simplify(const Piece& source, Detail level, std::wstring_view sourceFormat
                     uv.insert(uv.end(), {static_cast<float>(t.x), static_cast<float>(t.y)});
                     coordinates.push_back(t);
                     originalVertex.push_back(index);
+                    normals.push_back(face->normals[i]);
                     locks.push_back(extremal.count(index) ? meshopt_SimplifyVertex_Lock : 0);
                 }
                 indices.push_back(found->second);
@@ -578,7 +594,7 @@ Piece Simplify(const Piece& source, Detail level, std::wstring_view sourceFormat
         for (std::size_t i = 0; i < count; i += 3) {
             const auto a = simplified[i], b = simplified[i + 1], c = simplified[i + 2];
             faces.push_back({{originalVertex[a], originalVertex[b], originalVertex[c]}, material,
-                {coordinates[a], coordinates[b], coordinates[c]}, mapped});
+                {coordinates[a], coordinates[b], coordinates[c]}, mapped,{normals[a],normals[b],normals[c]}});
         }
     }
     auto result=Compact(source.vertices,faces);

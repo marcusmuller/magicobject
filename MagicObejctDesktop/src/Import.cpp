@@ -681,7 +681,11 @@ Model BuildModel(const aiScene& scene, const AssetReader& asset, double scale, b
                     throw std::runtime_error("O DAE contém coordenadas inválidas.");
                 piece.vertices.push_back(point);
             }
-            const bool reflected = transform.Determinant() < 0;
+            const auto determinant=transform.Determinant();
+            const bool reflected=determinant<0;
+            auto normalTransform=aiMatrix3x3(transform);
+            const bool sourceNormals=mesh.HasNormals() && std::abs(determinant)>1e-12;
+            if (sourceNormals) normalTransform.Inverse().Transpose();
             const auto& materialInfo = *scene.mMaterials[mesh.mMaterialIndex];
             unsigned uvChannel = 0;
             aiString texturePath;
@@ -702,6 +706,12 @@ Model BuildModel(const aiScene& scene, const AssetReader& asset, double scale, b
                             break;
                         }
                         result.uv[j] = {uv.x, uv.y};
+                    }
+                }
+                if (sourceNormals) {
+                    for (int j=0;j<3;++j) {
+                        const auto n=normalTransform*mesh.mNormals[result.v[j]];
+                        result.normals[j]=claro::PackNormal(zUp ? Vec3{n.x,n.y,n.z} : Vec3{n.x,-n.z,n.y});
                     }
                 }
                 piece.faces.push_back(result);

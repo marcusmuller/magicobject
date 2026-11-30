@@ -15,6 +15,7 @@
 #include "ClayPresets.hpp"
 #include "SceneTextures.hpp"
 #include "Glb.hpp"
+#include "PbrPreview.hpp"
 #include <dwmapi.h>
 #include "SketchUpSetup.hpp"
 #include "Import.hpp"
@@ -174,6 +175,8 @@ constexpr int CropId = 217, ApplyCropId = 218, ResetCropId = 219, CameraId = 240
 constexpr int SaveReferenceId=431, CaptureReferenceId=439, ProtectExportId=440, UpdateNoticeId=441, DonateId=442;
 constexpr int TwinMeshId=466, TwinSidesId=467, TwinPackageId=470;
 constexpr int TwinMaterialId=471, TwinChannelId=472;
+constexpr int PbrPanelId=488,PbrPickerId=489,PbrRoughId=490,PbrNormalId=491,PbrViewportPickerId=492,MappingPickerId=494;
+constexpr int StudioTabId=476,StudioRotateId=477,StudioStrengthId=478,StudioBackdropId=479,StudioHdrId=480,StudioOpenHdrId=481,StudioExposureId=482,StudioPanoramaId=483,StudioOpacityId=484,StudioBlurId=485,StudioFovId=486,StudioPanoramaExposureId=487;
 constexpr int DonateHeaderMinWidth=960, DonateWidth=101, OptionsId=449, MenuHeight=25, OptionsWidth=82;
 constexpr int MenuUpdate=101, MenuHelp=102, MenuAbout=103, MenuExit=104, MenuSeparator=105;
 struct OptionsAction {
@@ -202,7 +205,7 @@ constexpr int SidebarTop = 202+MenuHeight;
 constexpr int ModeY = 249, NameY = 405, CropTrackY = 268, DimensionsY = 484, ModelPhotoY = 573;
 constexpr UINT DropFileMessage = WM_APP + 1;
 constexpr UINT_PTR PreviewTimer = 1, RegionTimer = 2, CameraTimer = 3, TextureTimer = 4, OrbitTimer = 5,
-    TooltipTimer = 6, AssistantTimer = 7, ImportWaitTimer = 8, DrawingReviewTimer = 10, UpdateTimer=12;
+    TooltipTimer = 6, AssistantTimer = 7, ImportWaitTimer = 8, DrawingReviewTimer = 10, UpdateTimer=12,StudioLoadTimer=13;
 std::shared_future<magic::UpdateCheck> releaseLookup;
 bool releaseDismissed=false;
 constexpr int EnlargeId = 260, FitSymbolId = 263;
@@ -361,8 +364,26 @@ class Window {
     bool focus3D = false;
     std::array<HWND,PanelCount> panelTabs{};
     HWND twinMesh=nullptr,twinSides=nullptr,twinPackage=nullptr;
-    HWND twinMaterial=nullptr;
+    HWND twinMaterial=nullptr,studioTab=nullptr,studioRotate=nullptr,studioStrength=nullptr,studioBackdrop=nullptr,studioHdr=nullptr,studioOpenHdr=nullptr,studioExposure=nullptr,studioPanorama=nullptr,studioOpacity=nullptr,studioBlur=nullptr,studioFov=nullptr,studioPanoramaExposure=nullptr;
+    struct StudioPane {
+        bool active=false,backdrop=true,panorama=false;
+        int degrees=0,strength=65,exposure=0,opacity=100,blur=0,fov=55,panoramaExposure=-7;
+        std::wstring hdrName,status;
+        std::shared_ptr<const StudioEnvironment> environment;
+        std::future<std::shared_ptr<const StudioEnvironment>> loading;
+    };
+    std::array<StudioPane,2> studioPanes{};
+    bool StudioVisible() const { return !transform && !cropOpen && studioPanes[ClayTarget()].active &&
+        appearance==Appearance::Materials && previewMode!=PreviewMode::Cpu; }
+    bool StudioPanel() const { return StudioVisible() && inspectorTab==7; }
+    HWND pbrPanelButton=nullptr,pbrPicker=nullptr,pbrRough=nullptr,pbrNormal=nullptr;
     std::array<HWND,4> pbrSlots{};
+    std::array<HWND,2> pbrViewportPickers{};
+    enum class MaterialPicker { None, Pbr, Mapping };
+    MaterialPicker materialPicker=MaterialPicker::None;
+    bool pbrPanelOpen=false;
+    std::map<int,MaterialPbrEdit> pbrEdits;
+    std::optional<Canvas> pbrSphere;
     int twinMaterialId=0;
     std::map<int,std::array<std::wstring,4>> pbrNames;
     std::map<int,magic::TwinmotionMaps> twinMaps;
@@ -407,6 +428,7 @@ class Window {
     bool AlignmentPanel() const { return !transform && !cropOpen && inspectorTab==3; }
     bool MappingPanel() const { return !transform && !cropOpen && inspectorTab==4; }
     bool TwinmotionPanel() const { return !transform && !cropOpen && inspectorTab==6; }
+    bool MaterialsPanel() const { return TwinmotionPanel() && pbrPanelOpen; }
     bool AuthorPanel() const { return !transform && !cropOpen && inspectorTab==5; }
 
     HardwarePreview hardwarePreview;
@@ -509,7 +531,7 @@ class Window {
     std::array<std::optional<Surface>,3> uvCheckers;
     std::optional<UvDraft> uvDraft;
     std::unique_ptr<UvEditor> uvPanel;
-    HWND mappingViewport=nullptr,uvPanelWindow=nullptr,mappingMaterialButton=nullptr,mappingScope=nullptr,mappingEdit=nullptr;
+    HWND mappingViewport=nullptr,uvPanelWindow=nullptr,mappingMaterialButton=nullptr,mappingPicker=nullptr,mappingScope=nullptr,mappingEdit=nullptr;
     int mappingPiece=-1,mappingMaterial=0;
     bool mapAll=true;
     std::wstring mappingStatus;
@@ -1979,6 +2001,35 @@ class Window {
         twinMesh=Control(L"BUTTON",desktop::Tr(L"Malha otimizada"),BS_OWNERDRAW,TwinMeshId,smallFont);
         twinSides=Control(L"BUTTON",desktop::Tr(L"Dupla face: ativada"),BS_OWNERDRAW,TwinSidesId,smallFont);
         twinPackage=Control(L"BUTTON",desktop::Tr(L"GLB"),BS_OWNERDRAW,TwinPackageId,smallFont);
+        studioTab=Control(L"BUTTON",desktop::Tr(L"Estilo"),BS_OWNERDRAW,StudioTabId,smallFont);
+        studioRotate=Control(TRACKBAR_CLASSW,L"Azimute",TBS_NOTICKS,StudioRotateId,smallFont);
+        studioStrength=Control(TRACKBAR_CLASSW,L"Intensidade",TBS_NOTICKS,StudioStrengthId,smallFont);
+        studioHdr=Control(L"BUTTON",desktop::Tr(L"Predefinições HDRI"),BS_OWNERDRAW,StudioHdrId,smallFont);
+        studioOpenHdr=Control(L"BUTTON",desktop::Tr(L"Abrir HDRI…"),BS_OWNERDRAW,StudioOpenHdrId,smallFont);
+        studioPanorama=Control(L"BUTTON",desktop::Tr(L"Usar HDRI como fundo"),BS_AUTOCHECKBOX,StudioPanoramaId,smallFont);
+        studioOpacity=Control(TRACKBAR_CLASSW,desktop::Tr(L"Opacidade do panorama"),TBS_NOTICKS,StudioOpacityId,smallFont);
+        studioBlur=Control(TRACKBAR_CLASSW,desktop::Tr(L"Desfoque do panorama"),TBS_NOTICKS,StudioBlurId,smallFont);
+        studioPanoramaExposure=Control(TRACKBAR_CLASSW,desktop::Tr(L"Exposição do panorama"),
+            TBS_NOTICKS,StudioPanoramaExposureId,smallFont);
+        SendMessageW(studioPanoramaExposure,TBM_SETRANGE,TRUE,MAKELONG(0,80));
+        studioFov=Control(TRACKBAR_CLASSW,desktop::Tr(L"Abertura do panorama"),TBS_NOTICKS,StudioFovId,smallFont);
+        SendMessageW(studioFov,TBM_SETRANGE,TRUE,MAKELONG(25,100));
+        for (const auto slider:{studioOpacity,studioBlur})
+            SendMessageW(slider,TBM_SETRANGE,TRUE,MAKELONG(0,100));
+        studioExposure=Control(TRACKBAR_CLASSW,L"EV",TBS_NOTICKS,StudioExposureId,smallFont);
+        SendMessageW(studioExposure,TBM_SETRANGE,TRUE,MAKELONG(0,80));
+        studioBackdrop=Control(L"BUTTON",desktop::Tr(L"Fundo de estúdio"),BS_AUTOCHECKBOX,StudioBackdropId,smallFont);
+        SendMessageW(studioRotate,TBM_SETRANGE,TRUE,MAKELONG(0,360));
+        SendMessageW(studioStrength,TBM_SETRANGE,TRUE,MAKELONG(1,160));
+        pbrPanelButton=Control(L"BUTTON",desktop::Tr(L"Materiais"),BS_OWNERDRAW,PbrPanelId,smallFont);
+        pbrPicker=Control(L"BUTTON",desktop::Tr(L"Selecionar material na viewport"),BS_OWNERDRAW,PbrPickerId,smallFont);
+        for (int pane=0;pane<2;++pane) {
+            pbrViewportPickers[pane]=Control(L"BUTTON",desktop::Tr(L"Selecionar material na viewport"),
+                BS_OWNERDRAW,PbrViewportPickerId+pane,smallFont);
+            Tip(pbrViewportPickers[pane],desktop::Tr(L"Selecionar material na viewport"));
+        }
+        pbrRough=Control(L"BUTTON",L"",BS_OWNERDRAW,PbrRoughId,smallFont);
+        pbrNormal=Control(L"BUTTON",L"",BS_OWNERDRAW,PbrNormalId,smallFont);
         twinMaterial=Control(L"BUTTON",desktop::Tr(L"Escolher material"),BS_OWNERDRAW,TwinMaterialId,smallFont);
         for (int channel=0;channel<4;++channel)
             pbrSlots[channel]=Control(L"BUTTON",L"",BS_OWNERDRAW,TwinChannelId+channel,smallFont);
@@ -2071,6 +2122,9 @@ class Window {
         Tip(panelTabs[4],L"Texturas, UV e geometria");
         mappingViewport=ClipEditor(nullptr);
         mappingMaterialButton=Control(L"BUTTON",desktop::Tr(L"Escolher material"),BS_OWNERDRAW,MappingMaterialId,smallFont);
+        const auto pickerLabel=desktop::Tr(L"Selecionar material na viewport");
+        mappingPicker=Control(L"BUTTON",pickerLabel,BS_OWNERDRAW,MappingPickerId,smallFont);
+        Tip(mappingPicker,pickerLabel);
         mappingScope=Control(L"BUTTON",desktop::Tr(L"Todas as peças do mesmo material"),BS_AUTOCHECKBOX,MappingScopeId,smallFont);
         SendMessageW(mappingScope,BM_SETCHECK,BST_CHECKED,0);
         mappingEdit=Control(L"BUTTON",desktop::Tr(L"Editar mapeamento"),BS_OWNERDRAW,MappingEditId,bold);
@@ -2125,12 +2179,13 @@ class Window {
         planBottom = body - (editing ? 56 : 14);
         const int photoTop=ModelPhotoY;
         sidebarShift = SizePanel() ? SidebarTop - DimensionsY + 13 + TransformActionsHeight : SidebarTop - 88 + 10;
+        if (inspectorTab==7 && !StudioVisible() && !transform && !cropOpen) inspectorTab=0;
         if (ModelPanel()) RefreshLibraryNames();
         if (AssistantPanel()) SetWindowTextW(adviceMesh,(L"Usar "+Number(SuggestedActions().reduction)+L"%").c_str());
         const int content = sidebarShift + (transform ? 464 : cropOpen ? 476 :
             SizePanel() ? DimensionsY+385 : MappingPanel() ? MappingContentY() :
             AssistantPanel() ? OllamaY()+OllamaBodyHeight()+206 :
-            AuthorPanel() ? AuthorY+(output.protection ? 769 : 735) : AlignmentPanel() ? 525 : TwinmotionPanel() ? 475 : ModelPhotoY+104);
+            AuthorPanel() ? AuthorY+(output.protection ? 769 : 735) : AlignmentPanel() ? 525 : TwinmotionPanel() ? (MaterialsPanel() ? 490 : 300) : StudioPanel() ? (studioPanes[ClayTarget()].panorama ? 635 : 419) : ModelPhotoY+104);
         const int sidebarBottom=std::max(SidebarTop,body-12);
         SCROLLINFO info{sizeof(SCROLLINFO), SIF_RANGE | SIF_PAGE | SIF_POS};
         info.nMax = content - SidebarTop - 1;
@@ -2268,14 +2323,48 @@ class Window {
         place(panelTabs[4],rightPanel+assistantWidth+6,129+MenuHeight,creditsWidth,29,0,!transform && !cropOpen,false);
         place(panelTabs[5],rightPanel+assistantWidth+creditsWidth+12,129+MenuHeight,
             secondaryWidth-assistantWidth-creditsWidth,29,0,!transform && !cropOpen,false);
-        place(panelTabs[6],rightPanel,164+MenuHeight,rightWidth,28,0,!transform && !cropOpen,false);
-        place(twinMesh,rightPanel,159,(rightWidth-8)/2,28,0,TwinmotionPanel());
-        place(twinSides,rightPanel+(rightWidth+8)/2,159,(rightWidth-8)/2,28,0,TwinmotionPanel());
-        place(twinPackage,rightPanel,195,rightWidth,28,0,TwinmotionPanel());
-        if (TwinmotionPanel()) RefreshPbrSlots();
-        place(twinMaterial,rightPanel,263,rightWidth,28,0,TwinmotionPanel());
+        place(panelTabs[6],rightPanel,164+MenuHeight,StudioVisible() ? tabHalf : rightWidth,28,0,!transform && !cropOpen,false);
+        place(studioTab,rightPanel+tabHalf+6,164+MenuHeight,tabHalf,28,0,StudioVisible(),false);
+        if (StudioPanel()) {
+            const auto& settings=studioPanes[ClayTarget()];
+            SendMessageW(studioRotate,TBM_SETPOS,TRUE,settings.degrees);
+            SendMessageW(studioStrength,TBM_SETPOS,TRUE,settings.strength);
+            SendMessageW(studioBackdrop,BM_SETCHECK,settings.backdrop ? BST_CHECKED : BST_UNCHECKED,0);
+            SendMessageW(studioExposure,TBM_SETPOS,TRUE,settings.exposure+40);
+            SendMessageW(studioPanorama,BM_SETCHECK,settings.panorama ? BST_CHECKED : BST_UNCHECKED,0);
+            SendMessageW(studioOpacity,TBM_SETPOS,TRUE,settings.opacity);
+            SendMessageW(studioBlur,TBM_SETPOS,TRUE,settings.blur);
+            SendMessageW(studioFov,TBM_SETPOS,TRUE,settings.fov);
+            SendMessageW(studioPanoramaExposure,TBM_SETPOS,TRUE,settings.panoramaExposure+40);
+        }
+        place(studioHdr,rightPanel,135,tabHalf,28,0,StudioPanel());
+        place(studioOpenHdr,rightPanel+tabHalf+6,135,tabHalf,28,0,StudioPanel());
+        place(studioRotate,rightPanel,191,rightWidth,28,0,StudioPanel());
+        place(studioStrength,rightPanel,243,rightWidth,28,0,StudioPanel());
+        place(studioExposure,rightPanel,295,rightWidth,28,0,StudioPanel());
+        const bool panSettings=StudioPanel() && studioPanes[ClayTarget()].panorama &&
+            studioPanes[ClayTarget()].environment;
+        const bool hdrLoaded=StudioPanel() && studioPanes[ClayTarget()].environment;
+        place(studioPanorama,rightPanel,333,rightWidth,27,0,hdrLoaded);
+        place(studioBackdrop,rightPanel,hdrLoaded ? 366 : 333,rightWidth,27,0,StudioPanel() && !panSettings);
+        place(studioOpacity,rightPanel,423,rightWidth,27,0,panSettings);
+        place(studioBlur,rightPanel,477,rightWidth,27,0,panSettings);
+        place(studioFov,rightPanel,531,rightWidth,27,0,panSettings);
+        place(studioPanoramaExposure,rightPanel,585,rightWidth,27,0,panSettings);
+        const bool materials=MaterialsPanel(), twinOptions=TwinmotionPanel() && !materials;
+        if (!MaterialPickerActive() && materialPicker!=MaterialPicker::None)
+            SetMaterialPicker(MaterialPicker::None);
+        place(twinMesh,rightPanel,159,(rightWidth-8)/2,28,0,twinOptions);
+        place(twinSides,rightPanel+(rightWidth+8)/2,159,(rightWidth-8)/2,28,0,twinOptions);
+        place(twinPackage,rightPanel,195,rightWidth,28,0,twinOptions);
+        place(pbrPanelButton,rightPanel,materials ? 88 : 231,materials ? 114 : rightWidth,28,0,TwinmotionPanel());
+        if (materials) RefreshPbrSlots();
+        place(twinMaterial,rightPanel,122,rightWidth-39,28,0,materials);
+        place(pbrPicker,rightPanel+rightWidth-32,122,32,28,0,materials);
         for (int channel=0;channel<4;++channel)
-            place(pbrSlots[channel],rightPanel+(rightWidth+8)/2,297+32*channel,(rightWidth-8)/2,27,0,TwinmotionPanel());
+            place(pbrSlots[channel],rightPanel+(rightWidth+8)/2,290+30*channel,(rightWidth-8)/2,26,0,materials);
+        place(pbrRough,rightPanel,416,(rightWidth-8)/2,27,0,materials);
+        place(pbrNormal,rightPanel+(rightWidth+8)/2,416,(rightWidth-8)/2,27,0,materials);
 
         place(themeButton,right-36,18+MenuHeight,36,36,0,true,false);
         place(import,right-194,18+MenuHeight,148,36,0,true,false);
@@ -2285,7 +2374,8 @@ class Window {
         ShowWindow(antiAlias,SW_HIDE);
         place(environment,split-165,109+MenuHeight,32,29,0,true,false);
         const int textureButtonWidth=(rightWidth-8)/2;
-        place(mappingMaterialButton,rightPanel,MappingY+29,rightWidth,30,0,MappingPanel());
+        place(mappingMaterialButton,rightPanel,MappingY+29,rightWidth-39,30,0,MappingPanel());
+        place(mappingPicker,rightPanel+rightWidth-32,MappingY+29,32,30,0,MappingPanel() && !uvDraft);
         place(mappingScope,rightPanel,MappingY+64,rightWidth,24,0,MappingPanel());
         place(mappingEdit,rightPanel,MappingY+92,rightWidth,29,0,MappingPanel() && !uvDraft);
         place(textureFolder,rightPanel,MappingToolsY()+30,textureButtonWidth,30,0,MappingPanel());
@@ -2303,16 +2393,22 @@ class Window {
         const int renderingLeft=qualityLeft-116;
         const int controlsLeft=resetLeft;
         place(combo,left,previewBottom+9,std::clamp(controlsLeft-left-8,48,255),23,0,true,false);
-        for (int pane=0;pane<2;++pane)
+        for (int pane=0;pane<2;++pane) {
+            const int x=pane ? (view.left+view.right)/2 : view.left;
+            const bool compact=Compact3DTools();
+            const int rows=Tool3DCount+(materials ? 1 : 0);
+            const int step=std::clamp((view.bottom-view.top-24)/rows,16L,26L);
+            const int top=view.top+(compact ? 4 : 23);
+            const bool show=!cropOpen && !transform && (!pane || Split3D());
             for (int i=0;i<Tool3DCount;++i) {
-                const int x=pane ? (view.left+view.right)/2 : view.left;
-                const bool compact=Compact3DTools();
-                const int step=std::clamp((view.bottom-view.top-24)/Tool3DCount,16L,26L);
                 const int row=compact ? (i==0 ? 0 : 1) : i;
-                place(tools3D[pane][i],x+5,view.top+(compact ? 4 : 23)+row*(compact ? 21 : step),
-                    24,compact ? 19 : step-2,0,!cropOpen && !transform &&
-                    (!pane || Split3D()) && (!compact || i==0 || i==3),false);
+                place(tools3D[pane][i],x+5,top+row*(compact ? 21 : step),
+                    24,compact ? 19 : step-2,0,show && (!compact || i==0 || i==3),false);
             }
+            place(pbrViewportPickers[pane],x+5,top+(compact ? 42 : Tool3DCount*step),
+                24,compact ? 19 : step-2,0,show && materials,false);
+            EnableWindow(pbrViewportPickers[pane],!model.colors.empty());
+        }
         place(rendering, renderingLeft, previewBottom + 8, 109, 26, 0, false, false);
         place(quality, qualityLeft, previewBottom + 8, 85, 26, 0, false, false);
         place(reset, resetLeft, previewBottom + 8, resetWidth, 26, 0, true, false);
@@ -3032,13 +3128,20 @@ class Window {
 
     int PickMenu(HWND button,std::initializer_list<const wchar_t*> labels,int checked,bool below=false)
     {
+        return PickMenuItems(button,labels,checked,below);
+    }
+
+    template<class Labels>
+    int PickMenuItems(HWND button,const Labels& labels,int checked,bool below)
+    {
         const auto menu=CreatePopupMenu();
         if (!menu)
             return checked;
         unsigned id=0;
-        for (const auto* label : labels) {
+        for (const auto& label : labels) {
             ++id;
-            AppendMenuW(menu,MF_STRING|(int(id)-1==checked ? MF_CHECKED : MF_UNCHECKED),id,label);
+            AppendMenuW(menu,MF_STRING|(int(id)-1==checked ? MF_CHECKED : MF_UNCHECKED),id,
+                std::wstring_view(label).data());
         }
         RECT rect{};
         GetWindowRect(button,&rect);
@@ -3214,11 +3317,17 @@ class Window {
             (tool==0 && selection3DMode) || (tool==4 && showGrid) || (tool==5 && snap3D);
         if (id >= PanelId && id < PanelId+PanelCount)
             accentButton = id == PanelId+inspectorTab;
+        if (id==StudioTabId) accentButton=StudioPanel();
         const bool primary = accentButton || id == ApplyId || id == ImportId || id==TransformApplyId || id==RunAdviceId;
         const bool pressed=(draw.itemState&ODS_SELECTED)!=0;
         const bool hovered=hoveredButton==draw.hwndItem;
         const auto fill = pressed ? RGB(29,73,121) : darkTheme ? RGB(39,91,145) : Accent;
-        const bool tinted=primary || (id==OrbitId && orbitEnabled);
+        const bool pbrPickerButton=id==PbrPickerId || (id>=PbrViewportPickerId && id<PbrViewportPickerId+2);
+        const bool mappingPickerButton=id==MappingPickerId;
+        const bool picker=pbrPickerButton || mappingPickerButton;
+        const bool picking=(pbrPickerButton && materialPicker==MaterialPicker::Pbr) ||
+            (mappingPickerButton && materialPicker==MaterialPicker::Mapping);
+        const bool tinted=primary || (id==OrbitId && orbitEnabled) || picking;
         const auto material=id==DonateId ? (pressed ? RGB(215,190,136) : hovered ? RGB(242,224,182) : RGB(235,217,175)) :
             tinted ? (draw.itemState&ODS_DISABLED ? Border : fill) :
             current || pressed ? Selected : hovered ? HeaderBackground : Paper;
@@ -3237,6 +3346,8 @@ class Window {
         if (id==UndoAdviceSymbolId) {
             desktop::DrawIcon(dc,Icon::Undo,(r.left+r.right-18)/2,(r.top+r.bottom-18)/2,18,
                 darkTheme && !(draw.itemState&ODS_DISABLED));
+        } else if (picker) {
+            desktop::DrawIcon(dc,Icon::Eyedropper,(r.left+r.right-18)/2,(r.top+r.bottom-18)/2,18,darkTheme);
         } else if (id==ThemeId || id==AntiAliasId || id==EnvironmentId) {
             const auto glyph=id==ThemeId ? (themeMode==ThemeMode::System ? Icon::Display :
                 darkTheme ? Icon::Moon : Icon::Sun) : id==AntiAliasId ? Icon::Smooth : Icon::Gear;
@@ -4955,6 +5066,8 @@ class Window {
             owner->clayRgb=desktop::ClayPresets[owner->clayPreset].color;
             owner->appearance=Appearance::Materials;
             owner->paneClay[owner->clayPane]={owner->clayPreset,owner->clayRgb};
+            owner->studioPanes[owner->clayPane].active=false;
+            owner->Layout();
             owner->RefreshQualityAppearance();
             return TRUE;
         }
@@ -5013,6 +5126,97 @@ class Window {
     };
     std::vector<ViewportMenuRow> viewportMenuRows;
 
+    static std::vector<std::filesystem::path> StudioPresets()
+    {
+        wchar_t program[32768]{};
+        if (!GetModuleFileNameW(nullptr,program,static_cast<DWORD>(std::size(program)))) return {};
+        const auto directory=std::filesystem::path(program).parent_path()/L"HDRI";
+        std::error_code error;
+        std::vector<std::filesystem::path> paths;
+        for (auto it=std::filesystem::directory_iterator(directory,error);
+             !error && it!=std::filesystem::directory_iterator(); it.increment(error)) {
+            const auto ext=it->path().extension().wstring();
+            if (_wcsicmp(ext.c_str(),L".hdr")==0 || _wcsicmp(ext.c_str(),L".exr")==0)
+                paths.push_back(it->path());
+        }
+        std::sort(paths.begin(),paths.end());
+        return paths;
+    }
+    void StartStudioEnvironment(int pane,const std::filesystem::path& path)
+    {
+        auto& view=studioPanes[pane];
+        std::packaged_task<std::shared_ptr<const StudioEnvironment>()> decode([path] {
+            return LoadStudioEnvironment(path);
+        });
+        view.loading=decode.get_future();
+        view.status=std::wstring(desktop::Tr(L"Carregando HDRI…"))+L" "+path.filename().wstring();
+        view.hdrName=path.stem().wstring();
+        std::thread(std::move(decode)).detach();
+        SetTimer(hwnd,StudioLoadTimer,35,nullptr);
+        Redraw(false);
+    }
+    void FinishStudioEnvironment()
+    {
+        bool pending=false,changed=false;
+        for (auto& view:studioPanes) {
+            if (!view.loading.valid()) continue;
+            if (view.loading.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) {
+                pending=true;
+                continue;
+            }
+            try {
+                view.environment=view.loading.get();
+                view.status.clear();
+            } catch (const std::exception&) {
+                view.status=desktop::Tr(L"Não foi possível carregar o HDRI.");
+            }
+            changed=true;
+        }
+        if (!pending) KillTimer(hwnd,StudioLoadTimer);
+        if (changed) {
+            Layout();
+            if (modelGpuScene) modelGpuScene->frame.reset();
+            Redraw();
+        }
+    }
+    void ChooseStudioEnvironment(bool custom)
+    {
+        if (custom) {
+            wchar_t file[32768]{};
+            OPENFILENAMEW dialog{sizeof(dialog)};
+            dialog.hwndOwner=hwnd;
+            dialog.lpstrFile=file;
+            dialog.nMaxFile=static_cast<DWORD>(std::size(file));
+            dialog.lpstrFilter=L"HDRI (*.hdr;*.exr)\0*.hdr;*.exr\0";
+            dialog.Flags=OFN_EXPLORER|OFN_NOCHANGEDIR|OFN_FILEMUSTEXIST;
+            if (GetOpenFileNameW(&dialog)) StartStudioEnvironment(ClayTarget(),file);
+            return;
+        }
+        auto paths=StudioPresets();
+        const auto menu=CreatePopupMenu();
+        if (!menu) return;
+        for (std::size_t i=0;i<paths.size();++i)
+            AppendMenuW(menu,MF_STRING,i+1,paths[i].stem().c_str());
+        if (paths.empty()) AppendMenuW(menu,MF_STRING|MF_GRAYED,0,desktop::Tr(L"Sem predefinições HDRI"));
+        AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+        AppendMenuW(menu,MF_STRING,paths.size()+1,desktop::Tr(L"Iluminação de estúdio"));
+        RECT rect{};
+        GetWindowRect(studioHdr,&rect);
+        const auto choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_NONOTIFY,rect.left,rect.bottom,0,hwnd,nullptr);
+        DestroyMenu(menu);
+        if (choice>0 && choice<=paths.size()) StartStudioEnvironment(ClayTarget(),paths[choice-1]);
+        else if (choice==paths.size()+1) {
+            auto& pane=studioPanes[ClayTarget()];
+            pane.loading={};
+            pane.hdrName.clear();
+            pane.status.clear();
+            pane.environment.reset();
+            Layout();
+            if (modelGpuScene) modelGpuScene->frame.reset();
+            Redraw();
+        }
+    }
+
     void ViewportMenu()
     {
         const auto target=ClayTarget();
@@ -5055,7 +5259,9 @@ class Window {
         add(menu,2,L"Padrão · texturas",renderQuality==1);
         add(menu,3,L"Avançado · bordas suavizadas",renderQuality==2);
         AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
-        add(menu,4,L"Materiais do modelo",appearance==Appearance::Materials && !isClay);
+        add(menu,4,L"Materiais do modelo",appearance==Appearance::Materials && !isClay && !studioPanes[target].active);
+        if (previewMode!=PreviewMode::Cpu && hardwarePreview.Ready())
+            add(menu,16,desktop::Tr(L"Estúdio · PBR"),studioPanes[target].active);
         add(clay,10,desktop::Tr(L"Galeria de estilos…"),isClay && selectedStyle.preset>=0);
         add(clay,15,desktop::Tr(L"Escolher outra cor…"),isClay && selectedStyle.preset<0);
         add(menu,reinterpret_cast<UINT_PTR>(clay),L"Clay · argila",isClay,Icon::None,true);
@@ -5094,11 +5300,29 @@ class Window {
         else if (choice==4) {
             appearance=Appearance::Materials;
             paneClay[target]={};
+            studioPanes[target].active=false;
+            Layout();
         }
         else if (choice==5)
             appearance=Appearance::Wire;
         else if (choice==6 || choice==7)
             appearance=choice==6 ? Appearance::XRay : Appearance::XRayHidden;
+        else if (choice==16) {
+            appearance=Appearance::Materials;
+            paneClay[target]={};
+            auto& pane=studioPanes[target];
+            pane.active=true;
+            if (!pane.environment && pane.hdrName.empty() && !pane.loading.valid()) {
+                auto paths=StudioPresets();
+                const auto neutral=std::find_if(paths.begin(),paths.end(),[](const auto& file) {
+                    return file.stem()==L"studio_small_03_1k";
+                });
+                if (neutral!=paths.end()) StartStudioEnvironment(target,*neutral);
+            }
+            inspectorTab=7;
+            scroll=0;
+            Layout();
+        }
         else if (choice==10) {
             clayPane=target;
             clayPreset=selectedStyle.preset;
@@ -5117,7 +5341,10 @@ class Window {
             clayRgb=(GetRValue(picker.rgbResult)<<16)|(GetGValue(picker.rgbResult)<<8)|GetBValue(picker.rgbResult);
             appearance=Appearance::Materials;
             paneClay[target]={clayPreset,clayRgb};
+            studioPanes[target].active=false;
+            Layout();
         }
+        Layout();
         RefreshQualityAppearance();
     }
 
@@ -5198,7 +5425,7 @@ class Window {
             RGB(31,47,66) : RGB(234,243,253);
     }
 
-    void PaintEnvironment(Canvas& frame,bool wire) const
+    void PaintEnvironment(Canvas& frame,bool wire,bool studio=false) const
     {
         for (int y=0;y<frame.height;++y) {
             const double amount=double(y)/std::max(1,frame.height-1);
@@ -5206,7 +5433,18 @@ class Window {
             const auto rgb=(mix(GetRValue(sceneTop),GetRValue(sceneBottom))<<16) |
                 (mix(GetGValue(sceneTop),GetGValue(sceneBottom))<<8) | mix(GetBValue(sceneTop),GetBValue(sceneBottom));
             const auto end=static_cast<std::size_t>(y+1)*frame.width;
-            for (auto i=end-frame.width;i<end;++i)
+            if (studio) {
+                const auto floor=std::clamp((amount-.54)*2.17,0.,1.);
+                const auto light=static_cast<unsigned>(158+42*amount+37*floor*floor*(3.-2.*floor));
+                const auto studioRgb=(light<<16)|((light+2)<<8)|(light+5);
+                for (int x=0;x<frame.width;++x) {
+                    const auto i=end-frame.width+x;
+                    const auto pane=Split3D() && x<frame.width/2 ? 0 : 1;
+                    const auto& settings=studioPanes[pane];
+                    if (frame.owners[i]<0 && !(settings.active && settings.environment && settings.panorama && settings.opacity>0))
+                        frame.pixels[i]=settings.active && settings.backdrop ? studioRgb : rgb;
+                }
+            } else for (auto i=end-frame.width;i<end;++i)
                 if (wire ? (frame.pixels[i]&0xffffffu)==0xf7f9fcu : frame.owners[i]<0)
                     frame.pixels[i]=rgb;
         }
@@ -5242,7 +5480,7 @@ class Window {
         hardwarePreview.ClearTextures();
     }
 
-    bool PrepareGpuScene(Vec3 center,Vec3 factors,double diagonal,const Surface* checker,bool split,PreviewSceneStyle style={})
+    bool PrepareGpuScene(Vec3 center,Vec3 factors,double diagonal,const Surface* checker,bool split,PreviewSceneStyle style={},bool studio=false)
     {
         auto* draft=uvDraft ? &*uvDraft : nullptr;
         const auto limit=(draft ? 256u : 320u)*1024u*1024u/(sizeof(PreviewSceneVertex)*3);
@@ -5260,6 +5498,7 @@ class Window {
         };
         const bool xray=style.mode==PreviewSceneStyle::Mode::XRay || style.mode==PreviewSceneStyle::Mode::XRayHidden;
         const auto append=[&](const std::vector<Piece>& pieces,unsigned pane) {
+            const bool studioPane=studio && pane && studioPanes[pane-1].active;
             for (int i=0;i<static_cast<int>(pieces.size());++i) {
                 const auto& piece=pieces[i];
                 const std::vector<unsigned char>* masks=nullptr;
@@ -5273,6 +5512,7 @@ class Window {
                 std::optional<int> currentMaterial;
                 const Surface* surface=nullptr;
                 const Surface* replacement=nullptr;
+                const magic::TwinmotionMaps* catalogMaps=nullptr;
                 UvTarget* target=nullptr;
                 const std::vector<Point2>* projection=nullptr;
                 for (std::size_t faceIndex=0;faceIndex<piece.faces.size();++faceIndex) {
@@ -5281,6 +5521,10 @@ class Window {
                         currentMaterial=face.material;
                         const auto found=model.colors.find(face.material);
                         surface=found==model.colors.end() ? &fallback : &found->second;
+                        if (studioPane) {
+                            const auto direct=twinMaps.find(face.material);
+                            catalogMaps=direct==twinMaps.end() ? nullptr : &direct->second;
+                        }
                         if (draft) {
                             const auto match=draft->targets.find({i,face.material});
                             target=match==draft->targets.end() ? nullptr : &match->second;
@@ -5292,19 +5536,39 @@ class Window {
                     const auto* originalTexture=style.mode==PreviewSceneStyle::Mode::Materials &&
                         renderQuality!=0 && face.mapped && !surface->preview.empty() ? surface : nullptr;
                     const auto* editedTexture=target && !replacement->preview.empty() ? replacement : originalTexture;
+                    const auto available=[](const Surface& texture) -> const Surface* {
+                        return texture.preview.empty() ? nullptr : &texture;
+                    };
+                    const auto* maps=face.mapped ? catalogMaps : nullptr;
+                    const auto base=maps && available(maps->baseColor) ? available(maps->baseColor) :
+                        studioPane && face.mapped ? available(*surface) : nullptr;
+                    const auto* uniformRoughness=catalogMaps && catalogMaps->roughness.preview.size()==1 ?
+                        &catalogMaps->roughness : nullptr;
+                    const std::array<const Surface*,3> channels=maps ?
+                        std::array{available(maps->normal),available(maps->roughness),available(maps->metallic)} :
+                        std::array<const Surface*,3>{nullptr,uniformRoughness,nullptr};
                     if (batches.empty() || batches.back().original!=originalTexture || batches.back().edited!=editedTexture ||
-                            batches.back().pane!=pane)
-                        batches.push_back({originalTexture,editedTexture,static_cast<unsigned>(vertices.size()),0,pane});
+                            batches.back().pane!=pane || batches.back().studioBase!=base || batches.back().studioMaps!=channels)
+                        batches.push_back({originalTexture,editedTexture,static_cast<unsigned>(vertices.size()),0,pane,base,channels});
                     batches.back().count+=3;
                     const auto uv=target ? target->projector.Project(piece,target->baseFaces[faceIndex],projection) : face.uv;
                     const auto p=piece.vertices[face.v[0]],q=piece.vertices[face.v[1]],r=piece.vertices[face.v[2]];
                     const auto normal=Unit(Cross(ScaleAxes(q-p,factors),ScaleAxes(r-p,factors)));
                     const auto paint=color(*surface),editedPaint=color(*replacement);
+                    unsigned studioMask=base ? 1u : 0u;
+                    for (unsigned slot=0;slot<channels.size();++slot)
+                        if (channels[slot]) studioMask|=2u<<slot;
                     const auto shaderFlags=flags(originalTexture,selected)|(flags(editedTexture,selected && !target)<<3)|
-                        (target ? 64u : 0u)|(masks ? unsigned((*masks)[faceIndex])<<7 : 0u);
+                        (target ? 64u : 0u)|(masks ? unsigned((*masks)[faceIndex])<<7 : 0u)|(studioMask<<16);
                     for (int corner=0;corner<3;++corner) {
                         const auto at=ScaleAxes(piece.vertices[face.v[corner]]-center,factors)*(1./diagonal);
-                        vertices.push_back({float(at.x),float(at.y),float(at.z),float(normal.x),float(normal.y),float(normal.z),
+                        auto n=normal;
+                        if (studioPane && face.normals[corner]) {
+                            const auto raw=UnpackNormal(face.normals[corner]);
+                            const auto adjusted=Unit({raw.x/factors.x,raw.y/factors.y,raw.z/factors.z});
+                            if (Dot(adjusted,normal)>0.) n=adjusted;
+                        }
+                        vertices.push_back({float(at.x),float(at.y),float(at.z),float(n.x),float(n.y),float(n.z),
                             float(face.uv[corner].x),float(-face.uv[corner].y),float(uv[corner].x),float(uv[corner].y),
                             paint,editedPaint,i+1,face.material,shaderFlags});
                     }
@@ -5319,7 +5583,7 @@ class Window {
         return hardwarePreview.UploadScene(vertices,std::move(batches));
     }
 
-    void Render3D(Canvas* capture=nullptr)
+    void Render3D(Canvas* capture=nullptr,bool referenceFrame=false)
     {
         const int w=(view.right-view.left)/(capture && Split3D() ? 2 : 1);
         const int h=view.bottom-view.top;
@@ -5328,24 +5592,26 @@ class Window {
         const auto now=GetTickCount64();
         const auto zooming=[now](const View3D& state) { return state.zoomedAt && now-state.zoomedAt<140; };
         const bool orbiting=orbitEnabled && !cropOpen && !transform && CameraFor(orbitView).orientation==0;
-        const bool interacting=(dragging && moved) || gizmoOrbit || cameraTicking || uvDraft || (transform && transform->drag) ||
-            orbiting || zooming(CameraFor(0)) || zooming(CameraFor(1));
+        const bool interacting=!referenceFrame && ((dragging && moved) || gizmoOrbit || cameraTicking || uvDraft ||
+            (transform && transform->drag) || orbiting || zooming(CameraFor(0)) || zooming(CameraFor(1)));
         const bool heavy=original>=100'000;
         const auto useClay=[&](int pane) {
             return !capture && !uvDraft && appearance==Appearance::Materials && paneClay[pane].preset!=-2;
         };
         const int singlePane=transform || cropOpen ? 0 : 1;
         const bool clay=Split3D() ? useClay(0) || useClay(1) : useClay(singlePane);
+        const bool studio=!capture && !uvDraft && !transform && !cropOpen && appearance==Appearance::Materials &&
+            (Split3D() ? studioPanes[0].active || studioPanes[1].active : studioPanes[singlePane].active);
         const bool navigating=heavy && interacting && !transform && !uvDraft && renderQuality==0 &&
-            appearance==Appearance::Materials && !clay &&
+            appearance==Appearance::Materials && !clay && !studio &&
             preview.revision==requested.load();
         const bool lightweight=navigating && navigation.revision==preview.revision &&
             navigation.faces*4<=preview.faces*3;
         if (!capture) motionProxy=false;
         // Keep pixel density and mip selection stable when the camera moves.
         const double supersample=std::clamp(std::sqrt(4200000. / (double(w)*h)),1.,2.);
-        const double resolution=capture ? std::min(1.,960./std::max(w,h)) : uvDraft ? 1. : smoothEdges ? supersample :
-            renderQuality==0 ? .7 : 1.;
+        const double resolution=capture ? std::min(1.,960./std::max(w,h)) :
+            uvDraft || (studio && interacting) ? 1. : smoothEdges ? supersample : renderQuality==0 ? .7 : 1.;
         Canvas frameImage(std::max(1,static_cast<int>(w*resolution)),
             std::max(1,static_cast<int>(h*resolution)),true);
         const bool reuseOriginal=!capture && uvFrameDirty && uvSplitFrame && uvDraft && Split3D() && image &&
@@ -5377,6 +5643,13 @@ class Window {
                 0,0,0,false,darkTheme} : PreviewSceneStyle{};
         auto paneStyles=std::array{sceneStyle,sceneStyle};
         for (int pane=0;pane<2;++pane) {
+            if (studio && studioPanes[pane].active) {
+                const auto& view=studioPanes[pane];
+                paneStyles[pane]={SceneMode::Studio,0x9e9fa3,float(view.degrees*.0174532925199433),
+                    view.strength*.01f*std::exp2(view.exposure*.1f),false,darkTheme,view.environment,
+                    view.panorama ? view.opacity*.01f : 0.f, view.blur*.075f};
+                continue;
+            }
             if (!useClay(pane)) continue;
             const auto style=clayStyle(pane);
             paneStyles[pane]={SceneMode::Clay,style.color,float(style.gloss),float(style.metal),style.iridescent};
@@ -5473,7 +5746,7 @@ class Window {
                 draft.retainedFrame.reset();
             }
         }
-        if (!capture && !uvDraft && gpuAvailable && (heavy || clay || xray) && MeshReady() && !cropOpen && !transform && !wire) {
+        if (!capture && !uvDraft && gpuAvailable && (heavy || clay || xray || studio) && MeshReady() && !cropOpen && !transform && !wire) {
             const bool split=Split3D();
             auto& cache=modelGpuScene ? *modelGpuScene : modelGpuScene.emplace();
             const auto geometryMode=[](SceneMode mode) { return mode==SceneMode::XRayHidden ? SceneMode::XRay : mode; };
@@ -5491,7 +5764,7 @@ class Window {
                 cache.marked=marked;
                 // Release the old upload before allocating the new one.
                 hardwarePreview.ClearScene();
-                try { cache.ready=PrepareGpuScene(center,factors,diagonal,nullptr,split,sceneStyle); }
+                try { cache.ready=PrepareGpuScene(center,factors,diagonal,nullptr,split,sceneStyle,studio); }
                 catch (const std::bad_alloc&) { cache.ready=false; }
             }
             if (!(cache.style==sceneStyle)) {
@@ -5509,13 +5782,18 @@ class Window {
                     displayProjections[i]=camera;
                     cameras[i]=paneCamera(camera,left,edge,false);
                     cameras[i].pane=split && !i ? 1 : 2;
+                    if (studio && studioPanes[cameras[i].pane-1].active) {
+                        const auto& settings=studioPanes[cameras[i].pane-1];
+                        cameras[i].mapping[0]=float(settings.fov);
+                        cameras[i].mapping[1]=settings.panoramaExposure*.1f;
+                    }
                     reuse[i]=sameSize && cameras[i]==cache.cameras[i];
                     if (!reuse[i]) changed[count++]=cameras[i];
                 }
                 if (!count || hardwarePreview.DrawScene(target,changed.data(),count,8,sceneStyle,paneStyles.data())) {
                     for (unsigned i=0;i<(split ? 2u : 1u);++i)
                         if (reuse[i]) CopyPreviewColumns(target,*cache.frame,cameras[i].left,cameras[i].edge);
-                    PaintEnvironment(target,false);
+                    PaintEnvironment(target,false,studio);
                     gpuFrame=true;
                     uvFrameDirty=uvSplitFrame=false;
                     image=std::make_shared<Canvas>(std::move(frameImage));
@@ -6322,7 +6600,46 @@ class Window {
             textAt(L"Resposta",rightPanel,ollamaY+32+OllamaBodyHeight(),width-31,
                 ollamaY+52+OllamaBodyHeight(),smallFont,Ink);
         }
-        if (TwinmotionPanel()) {
+        if (StudioPanel()) {
+            const auto& settings=studioPanes[ClayTarget()];
+            textAt(desktop::Tr(L"Estúdio · PBR"),rightPanel,88,width-31,110,bold,Ink);
+            auto environmentName=settings.hdrName.empty() ? std::wstring(desktop::Tr(L"Iluminação de estúdio")) : settings.hdrName;
+            if (settings.environment)
+                environmentName+=L" · "+std::to_wstring(settings.environment->panoramaWidth)+L" × "+
+                    std::to_wstring(settings.environment->panoramaHeight);
+            textAt(settings.status.empty() ? environmentName : settings.status,rightPanel,109,width-31,133,smallFont,Muted);
+            textAt(std::wstring(desktop::Tr(L"Rotação do ambiente"))+L" · "+Number(settings.degrees)+L"°",
+                rightPanel,168,width-31,189,smallFont,Ink);
+            textAt(std::wstring(desktop::Tr(L"Intensidade"))+L" · "+Number(settings.strength)+L"%",
+                rightPanel,220,width-31,241,smallFont,Ink);
+            textAt(std::wstring(desktop::Tr(L"Exposição"))+L" · "+FormatMeasure(settings.exposure*.1,1)+L" EV",
+                rightPanel,272,width-31,293,smallFont,Ink);
+            if (settings.panorama && settings.environment) {
+                textAt(std::wstring(desktop::Tr(L"Opacidade do panorama"))+L" · "+Number(settings.opacity)+L"%",
+                    rightPanel,399,width-31,422,smallFont,Ink);
+                textAt(std::wstring(desktop::Tr(L"Desfoque do panorama"))+L" · "+Number(settings.blur)+L"%",
+                    rightPanel,453,width-31,476,smallFont,Ink);
+                textAt(std::wstring(desktop::Tr(L"Abertura do panorama"))+L" · "+Number(settings.fov)+L"°",
+                    rightPanel,507,width-31,530,smallFont,Ink);
+                textAt(std::wstring(desktop::Tr(L"Exposição do panorama"))+L" · "+FormatMeasure(settings.panoramaExposure*.1,1)+L" EV",
+                    rightPanel,561,width-31,584,smallFont,Ink);
+            }
+        }
+        if (MaterialsPanel()) {
+            if (pbrSphere) {
+                const auto& frame=*pbrSphere;
+                const int x=(rightPanel+width-31-frame.width)/2;
+                BITMAPINFO bitmap{};
+                bitmap.bmiHeader={sizeof(BITMAPINFOHEADER),frame.width,-frame.height,1,32,BI_RGB};
+                StretchDIBits(dc,x,153+sidebarShift-scroll,frame.width,frame.height,0,0,frame.width,frame.height,
+                    frame.pixels.data(),&bitmap,DIB_RGB_COLORS,SRCCOPY);
+            }
+            for (int channel=0;channel<4;++channel)
+                textAt(desktop::Tr(PbrChannels[channel]),rightPanel,290+30*channel,
+                    rightPanel+(width-rightPanel-24)/2,316+30*channel,smallFont,Ink);
+            const auto status=materialPicker==MaterialPicker::Pbr ? std::wstring(desktop::Tr(L"Clique numa peça para selecionar o material.")) : twinStatus;
+            textAt(status,rightPanel,449,width-31,477,smallFont,Muted);
+        } else if (TwinmotionPanel()) {
             const auto original=Count(Source());
             const auto optimized=MeshReady() ? preview.faces : 0;
             const auto reduction=original && optimized<=original && MeshReady()
@@ -6331,12 +6648,7 @@ class Window {
             textAt(std::wstring(desktop::Tr(L"Original"))+L"  ·  "+Number(original),rightPanel,111,width-31,130,smallFont,Muted);
             textAt(std::wstring(desktop::Tr(L"Otimizada"))+L"  ·  "+(MeshReady() ? Number(optimized) : L"…")+
                 L"  ·  "+reduction,rightPanel,131,width-31,151,smallFont,Muted);
-            textAt(desktop::Tr(L"Materiais PBR"),rightPanel,234,width-31,257,bold,Ink);
-            for (int channel=0;channel<4;++channel)
-                textAt(desktop::Tr(PbrChannels[channel]),rightPanel,297+32*channel,
-                    rightPanel+(width-rightPanel-24)/2,324+32*channel,smallFont,Ink);
-            const auto status=twinStatus.empty() ? std::wstring(desktop::Tr(L"Use Exportar e escolha GLB.")) : twinStatus;
-            textAt(status,rightPanel,430,width-31,454,smallFont,Muted);
+            textAt(desktop::Tr(L"Use Exportar e escolha GLB."),rightPanel,263,width-31,290,smallFont,Muted);
         }
         if (AuthorPanel()) {
             textAt(desktop::Tr(L"Metadata do objeto"),rightPanel,AuthorY,width-31,AuthorY+25,bold,Ink);
@@ -6372,7 +6684,11 @@ class Window {
                 rightPanel,475,width-31,505,smallFont,Muted);
         }
         if (MappingPanel()) {
-            textAt(desktop::Tr(L"Material e mapeamento UV"),rightPanel,MappingY,width-31,MappingY+27,bold,Ink);
+            if (materialPicker==MaterialPicker::Mapping)
+                textAt(desktop::Tr(L"Clique numa peça para selecionar o material."),
+                    rightPanel,MappingY,width-31,MappingY+27,smallFont,Ink);
+            else
+                textAt(desktop::Tr(L"Material e mapeamento UV"),rightPanel,MappingY,width-31,MappingY+27,bold,Ink);
             if (uvDraft) {
                 std::set<int> pieces;
                 for (const auto& target : uvDraft->targets) pieces.insert(target.first.first);
@@ -6523,8 +6839,13 @@ class Window {
             }
             const wchar_t* mode = gpuFrame ? (Compact3DTools() ? L"GPU" : L"GPU · Direct3D 11") :
                 previewMode == PreviewMode::Cpu || Compact3DTools() ? L"CPU" : L"CPU · sem GPU";
-            Text(dc, mode, {view.right - 120, view.top + 7, view.right - 8, view.top + 26},
-                smallFont, SceneText(), DT_RIGHT);
+            const auto& studio=studioPanes[1];
+            const bool panorama=previewMode!=PreviewMode::Cpu && appearance==Appearance::Materials &&
+                studio.active && studio.environment && studio.panorama && studio.opacity>0;
+            if (panorama)
+                Box(dc,{view.right-117,view.top+6,view.right-7,view.top+27},RGB(24,33,46),RGB(65,80,100),6);
+            Text(dc,mode,{view.right-113,view.top+7,view.right-12,view.top+26},
+                smallFont,panorama ? RGB(240,246,255) : SceneText(),DT_RIGHT);
             PaintCameraGizmos(dc);
             if (transform && transformProjection && transform->snapPoint) {
                 const auto p=transformProjection->Point(*transform->snapPoint);
@@ -8008,6 +8329,7 @@ class Window {
         }
         SetWindowTextW(mappingMaterialButton,mappingPiece>=0 ? MaterialName(mappingMaterial).c_str() : L"Sem material");
         EnableWindow(mappingMaterialButton,mappingPiece>=0 && !uvDraft);
+        EnableWindow(mappingPicker,mappingPiece>=0 && MeshReady() && !uvDraft);
         EnableWindow(mappingScope,mappingPiece>=0 && !uvDraft);
         EnableWindow(mappingEdit,mappingPiece>=0 && MeshReady());
     }
@@ -8439,6 +8761,14 @@ class Window {
                 }
                 for (auto& p : piece.vertices)
                     p=DraftVertex(p);
+                if (transform->mode==TransformMode::Rotate)
+                    for (auto& face : piece.faces)
+                        for (auto& packed : face.normals) {
+                            if (!packed) continue;
+                            const auto raw=UnpackNormal(packed);
+                            const Vec3 scaled{raw.x/factors.x,raw.y/factors.y,raw.z/factors.z};
+                            packed=PackNormal(ScaleAxes(RotateAbout(scaled,{},transform->axis,transform->angle),factors));
+                        }
                 if (appliedRegion)
                     regionPieces[local]=piece;
             }
@@ -8728,21 +9058,141 @@ class Window {
             (material->second.name.empty() ? std::to_wstring(material->first) : material->second.name);
         SetWindowTextW(twinMaterial,label.c_str());
         const auto maps=twinMaps.find(twinMaterialId);
+        const auto edit=pbrEdits.find(twinMaterialId);
+        const int rough=edit==pbrEdits.end() ? -1 : edit->second.roughness;
+        const int normal=edit==pbrEdits.end() ? 100 : edit->second.normalStrength;
+        const auto roughLabel=std::wstring(desktop::Tr(L"Rugosidade"))+L" · "+
+            (rough<0 ? std::wstring(desktop::Tr(L"Auto")) : std::to_wstring(rough)+L"%");
+        const auto normalLabel=std::wstring(desktop::Tr(L"Normal"))+L" · "+std::to_wstring(normal)+L"%";
+        SetWindowTextW(pbrRough,roughLabel.c_str());
+        SetWindowTextW(pbrNormal,normalLabel.c_str());
+        EnableWindow(pbrPicker,material!=model.colors.end());
+        EnableWindow(pbrRough,material!=model.colors.end());
+        EnableWindow(pbrNormal,maps!=twinMaps.end() && !maps->second.normal.png.empty());
         for (int channel=0;channel<4;++channel) {
-            const bool assigned=maps!=twinMaps.end() && !(maps->second.*PbrMaps[channel]).png.empty();
+            const bool assigned=edit!=pbrEdits.end() && !(edit->second.source.*PbrMaps[channel]).png.empty();
             const bool inherited=channel==0 && material!=model.colors.end() && !material->second.png.empty();
             const auto files=pbrNames.find(twinMaterialId);
             const auto* name=files!=pbrNames.end() ? &files->second[channel] : nullptr;
-            const auto slotLabel=assigned && name && !name->empty() ? *name+L" ▾" :
+            const auto slotLabel=assigned ? (name && !name->empty() ? *name :
+                std::wstring(desktop::Tr(L"Mapa aplicado")))+L" ▾" :
                 std::wstring(desktop::Tr(inherited ? L"Do modelo" : L"Carregar imagem…"));
             SetWindowTextW(pbrSlots[channel],slotLabel.c_str());
             EnableWindow(pbrSlots[channel],material!=model.colors.end());
         }
     }
+    void UpdatePbrSphere()
+    {
+        pbrSphere.reset();
+        const auto surface=model.colors.find(twinMaterialId);
+        if (surface==model.colors.end()) return;
+        const auto maps=twinMaps.find(twinMaterialId);
+        pbrSphere=RenderMaterialSphere(surface->second,maps==twinMaps.end() ? nullptr : &maps->second,
+            GetRValue(Paper),GetGValue(Paper),GetBValue(Paper));
+    }
+
+    bool MaterialPickerActive() const
+    {
+        return (materialPicker==MaterialPicker::Pbr && MaterialsPanel()) ||
+            (materialPicker==MaterialPicker::Mapping && MappingPanel() && !uvDraft);
+    }
+
+    void SetMaterialPicker(MaterialPicker picker)
+    {
+        materialPicker=picker;
+        for (const auto control:{pbrPicker,pbrViewportPickers[0],pbrViewportPickers[1],mappingPicker})
+            if (control) InvalidateRect(control,nullptr,FALSE);
+        if (picker==MaterialPicker::None) SetCursor(LoadCursorW(nullptr,IDC_ARROW));
+    }
+
+    void PickViewportMaterial(POINT mouse)
+    {
+        if (!image && MeshReady()) Render3D();
+        if (!image || image->materials.empty()) return;
+        const int x=(mouse.x-view.left)*image->width/(view.right-view.left);
+        const int y=(mouse.y-view.top)*image->height/(view.bottom-view.top);
+        const auto at=std::size_t(y)*image->width+x;
+        if (at>=image->owners.size() || at>=image->materials.size() || image->owners[at]<0) return;
+        const int piece=image->owners[at], material=image->materials[at];
+        if (materialPicker==MaterialPicker::Mapping) {
+            if (piece>=static_cast<int>(Source().size())) return;
+            mappingPiece=piece;
+            mappingMaterial=material;
+            SyncMappingMaterial();
+        } else {
+            if (!model.colors.count(material)) return;
+            twinMaterialId=material;
+            twinStatus.clear();
+            RefreshPbrSlots();
+            UpdatePbrSphere();
+        }
+        SetMaterialPicker(MaterialPicker::None);
+        Redraw(false);
+    }
+
+    void CaptureViewportReference()
+    {
+        if (!Ready()) return;
+        const auto option=PickMenu(captureReference,{desktop::Tr(L"Vista atual · fundo branco"),
+            desktop::Tr(L"Vista atual · fundo da viewport"),desktop::Tr(L"Original · fundo branco")},-1,true);
+        if (option<0) return;
+        Canvas still(1,1);
+        if (option==2) Render3D(&still);
+        else {
+            const int pane=Split3D() ? activeView : 0;
+            {
+                struct RestoreSelection {
+                    std::set<int>& marked;
+                    std::set<int> saved;
+                    ~RestoreSelection() { marked.swap(saved); }
+                } selection{marked,std::exchange(marked,{})};
+                Render3D(nullptr,true);
+                if (image) {
+                    const auto& frame=*image;
+                    const int split=Split3D() ? frame.width/2 : frame.width;
+                    const int left=pane==1 ? split : 0;
+                    const int right=Split3D() && pane==0 ? split : frame.width;
+                    const int paneWidth=right-left;
+                    if (paneWidth>0 && frame.height>0) {
+                        const auto scale=std::min(1.,1200./std::max(paneWidth,frame.height));
+                        still=Canvas(std::max(1,int(paneWidth*scale)),std::max(1,int(frame.height*scale)));
+                        for (int y=0;y<still.height;++y) for (int x=0;x<still.width;++x) {
+                            const auto at=std::size_t(y*frame.height/still.height)*frame.width+
+                                left+x*paneWidth/still.width;
+                            still.pixels[std::size_t(y)*still.width+x]=option==0 && frame.owners[at]<0 ?
+                                0xffffffffu : 0xff000000u|frame.pixels[at];
+                        }
+                    }
+                }
+            }
+            Redraw();
+        }
+        if (still.width<=1 || still.height<=1) return;
+        auto next=DecodeProjectImage(EncodeReferenceCanvas(still));
+        if (!next.png.empty()) {
+            reference=std::move(next);
+            savedCurrent=false;
+            RefreshReference();
+        }
+    }
+
     void TwinmotionAction(int id)
     {
         if (!TwinmotionPanel()) return;
-        if (id==TwinMaterialId) {
+        bool changed=false;
+        if (id==PbrPanelId) {
+            pbrPanelOpen=!pbrPanelOpen;
+            SetMaterialPicker(MaterialPicker::None);
+            twinStatus.clear();
+            SetWindowTextW(pbrPanelButton,desktop::Tr(pbrPanelOpen ? L"‹ Twinmotion" : L"Materiais"));
+            Scroll(0);
+            Layout();
+        } else if (id==PbrPickerId || (id>=PbrViewportPickerId && id<PbrViewportPickerId+2)) {
+            if (!MaterialsPanel()) return;
+            SetMaterialPicker(materialPicker==MaterialPicker::Pbr ? MaterialPicker::None : MaterialPicker::Pbr);
+            Redraw(false);
+            return;
+        } else if (id==TwinMaterialId) {
             const auto menu=CreatePopupMenu();
             if (!menu) return;
             std::vector<int> materials;
@@ -8754,32 +9204,51 @@ class Window {
             const auto selected=TrackMaterialMenu(menu,twinMaterial,materials);
             DestroyMenu(menu);
             if (selected>0 && static_cast<std::size_t>(selected)<=materials.size()) {
+                SetMaterialPicker(MaterialPicker::None);
                 twinStatus.clear();
                 twinMaterialId=materials[selected-1];
-                const auto& surface=model.colors.at(twinMaterialId);
-                const auto label=surface.name.empty() ? std::to_wstring(twinMaterialId) : surface.name;
-                SetWindowTextW(twinMaterial,label.c_str());
             }
         } else if (id>=TwinChannelId && id<TwinChannelId+4) {
+            if (!model.colors.count(twinMaterialId)) return;
             const auto channel=id-TwinChannelId;
-            auto& slot=twinMaps[twinMaterialId].*PbrMaps[channel];
-            int action=0;
-            if (!slot.png.empty())
-                action=PickMenu(pbrSlots[channel],{desktop::Tr(L"Trocar imagem…"),desktop::Tr(L"Remover mapa")},-1,true);
-            if (action==1) {
+            auto& edit=pbrEdits[twinMaterialId];
+            auto& slot=edit.source.*PbrMaps[channel];
+            std::vector<std::wstring> choices{desktop::Tr(L"Carregar imagem…")};
+            if (channel==1) choices.emplace_back(desktop::Tr(L"Converter bump em normal…"));
+            if (!slot.png.empty()) choices.emplace_back(desktop::Tr(L"Remover mapa"));
+            const int action=choices.size()==1 ? 0 : PickMenuItems(pbrSlots[channel],choices,-1,true);
+            if (action>=0 && !slot.png.empty() && action==int(choices.size())-1) {
                 slot={};
                 pbrNames[twinMaterialId][channel].clear();
-                twinStatus.clear();
-            } else if (action==0) {
+                if (channel==1) edit.bump=false;
+                changed=true;
+            } else if (action>=0) {
                 if (const auto file=AskReferencePath(hwnd)) {
-                    auto image=ReadTexture(*file);
-                    if (image.png.empty()) twinStatus=desktop::Tr(L"Não foi possível ler essa textura.");
+                    auto input=ReadTexture(*file);
+                    if (input.png.empty() || input.preview.empty()) twinStatus=desktop::Tr(L"Não foi possível ler essa textura.");
                     else {
-                        slot=std::move(image);
+                        slot=std::move(input);
+                        if (channel==1) edit.bump=action==1;
                         pbrNames[twinMaterialId][channel]=file->filename().wstring();
-                        twinStatus.clear();
+                        changed=true;
                     }
                 }
+            }
+        } else if (id==PbrRoughId || id==PbrNormalId) {
+            if (!model.colors.count(twinMaterialId)) return;
+            auto& edit=pbrEdits[twinMaterialId];
+            const bool rough=id==PbrRoughId;
+            const std::vector<int> levels=rough ? std::vector<int>{-1,0,25,50,75,100} :
+                std::vector<int>{0,25,50,100,150,200};
+            auto& value=rough ? edit.roughness : edit.normalStrength;
+            std::vector<std::wstring> labels;
+            for (const int level:levels)
+                labels.push_back(level<0 ? desktop::Tr(L"Auto") : std::to_wstring(level)+L"%");
+            const auto selected=PickMenuItems(rough ? pbrRough : pbrNormal,labels,
+                int(std::find(levels.begin(),levels.end(),value)-levels.begin()),true);
+            if (selected>=0 && value!=levels[selected]) {
+                value=levels[selected];
+                changed=true;
             }
         } else if (id==TwinMeshId) {
             twinOptimized=!twinOptimized;
@@ -8794,8 +9263,15 @@ class Window {
                 SetWindowTextW(twinPackage,desktop::Tr(twinSeparateMaps ? L"GLB + mapas" : L"GLB"));
             }
         }
+        if (changed) {
+            twinMaps.insert_or_assign(twinMaterialId,BakeMaterialPbr(pbrEdits.at(twinMaterialId)));
+            twinStatus.clear();
+            savedCurrent=false;
+            if (studioPanes[0].active || studioPanes[1].active) ClearPreviewTextures();
+        }
         RefreshPbrSlots();
-        Redraw(false);
+        if (MaterialsPanel() && id!=PbrPickerId) UpdatePbrSphere();
+        Redraw(changed && (studioPanes[0].active || studioPanes[1].active));
     }
 
     void ExportSceneTextureImages()
@@ -8969,6 +9445,13 @@ class Window {
         settings.azimuth=axonAzimuth;
         settings.elevation=axonElevation;
         settings.isometric=isometric;
+        for (const auto& [id,edit]:pbrEdits) {
+            const auto& source=edit.source;
+            if (edit.roughness>=0 || !source.baseColor.png.empty() || !source.normal.png.empty() ||
+                !source.roughness.png.empty() || !source.metallic.png.empty())
+                settings.pbrEdits.emplace(id,edit);
+        }
+        settings.pbrNames=pbrNames;
         try {
             WriteProject(settings,model);
         } catch (const std::exception& error) {
@@ -9118,9 +9601,9 @@ class Window {
         if (disposition!=REG_CREATED_NEW_KEY) return;
         magic::ReleaseUpdate release;
         release.tag=desktop::Version;
-        release.notes=desktop::Tr(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n"
-            L"• Galeria Clay com 18 estilos e troca ao vivo na viewport.\n\n"
-            L"• Contornos 2D mais contínuos e novas ferramentas de desenho.");
+        release.notes=desktop::Tr(L"• Estúdio PBR com iluminação HDRI, fundo panorâmico opcional e captura da viewport.\n\n"
+            L"• Editor de materiais com esfera de prévia, ajustes PBR e conta-gotas no Mapeamento.\n\n"
+            L"• A aba Twinmotion é experimental e pode falhar em alguns casos. A importação de mapas depende da versão do Twinmotion.");
         const ReleaseDialogData data{release,true};
         struct Template { DLGTEMPLATE header; WORD menu,kind,title; };
         const Template box{{WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN|DS_MODALFRAME|DS_CENTER,
@@ -9468,6 +9951,8 @@ class Window {
                 InvalidateRect(operationProgress,nullptr,FALSE);
             if (w == PreviewTimer && !IsIconic(hwnd))
                 UpdatePreview();
+            else if (w==StudioLoadTimer)
+                FinishStudioEnvironment();
             else if (w==UpdateTimer)
                 PollRelease();
             else if (w==NavigationTimer)
@@ -9632,7 +10117,7 @@ class Window {
                 RunTransformAction(id-TransformActionsId);
                 return 0;
             }
-            if ((id==TwinMeshId || id==TwinSidesId || (id>=TwinPackageId && id<TwinChannelId+4)) && HIWORD(w)==BN_CLICKED) {
+            if ((id==TwinMeshId || id==TwinSidesId || (id>=TwinPackageId && id<TwinChannelId+4) || (id>=PbrPanelId && id<PbrViewportPickerId+2)) && HIWORD(w)==BN_CLICKED) {
                 TwinmotionAction(id);
                 return 0;
             }
@@ -9851,6 +10336,29 @@ class Window {
                 InvalidateRect(hwnd,nullptr,FALSE);
                 return 0;
             }
+            if (id==StudioTabId && StudioVisible()) {
+                inspectorTab=7;
+                scroll=0;
+                Layout();
+                Redraw(false);
+                return 0;
+            }
+            if ((id==StudioHdrId || id==StudioOpenHdrId) && StudioPanel()) {
+                ChooseStudioEnvironment(id==StudioOpenHdrId);
+                return 0;
+            }
+            if (id==StudioPanoramaId && StudioPanel()) {
+                studioPanes[ClayTarget()].panorama=SendMessageW(studioPanorama,BM_GETCHECK,0,0)==BST_CHECKED;
+                if (modelGpuScene) modelGpuScene->frame.reset();
+                Layout();
+                Redraw();
+                return 0;
+            }
+            if (id==StudioBackdropId && StudioPanel()) {
+                studioPanes[ClayTarget()].backdrop=SendMessageW(studioBackdrop,BM_GETCHECK,0,0)==BST_CHECKED;
+                Redraw();
+                return 0;
+            }
             if (id>=PanelId && id<PanelId+PanelCount && HIWORD(w)==BN_CLICKED && !transform && !cropOpen) {
                 choosingPivotVertex=false;
                 if (uvDraft && id!=PanelId+4) EndUvEdit(false);
@@ -9866,8 +10374,16 @@ class Window {
             }
             if (uvDraft && (id==CropId || id==CleanId || (id>=PlanId && id<PlanId+2)))
                 EndUvEdit(false);
-            if (id==MappingMaterialId && MappingPanel() && !uvDraft)
+            if (id==MappingPickerId && HIWORD(w)==BN_CLICKED && MappingPanel() && !uvDraft && MeshReady()) {
+                SetMaterialPicker(materialPicker==MaterialPicker::Mapping ? MaterialPicker::None : MaterialPicker::Mapping);
+                Redraw(false);
+                return 0;
+            }
+            if (id==MappingMaterialId && MappingPanel() && !uvDraft) {
+                SetMaterialPicker(MaterialPicker::None);
                 ChooseMappingMaterial();
+                Redraw(false);
+            }
             if (id==MappingScopeId && MappingPanel() && !uvDraft)
                 mapAll=SendMessageW(mappingScope,BM_GETCHECK,0,0)==BST_CHECKED;
             if (id==MappingEditId && MappingPanel() && !uvDraft && mappingPiece>=0)
@@ -9892,14 +10408,7 @@ class Window {
             if (id == RemoveReferenceId)
                 SetReference(std::nullopt);
             if (id==CaptureReferenceId && !transform && !cropOpen && !uvDraft) {
-                Canvas still(1,1);
-                Render3D(&still);
-                auto next=DecodeProjectImage(EncodeReferenceCanvas(still));
-                if (!next.png.empty()) {
-                    reference=std::move(next);
-                    savedCurrent=false;
-                    RefreshReference();
-                }
+                CaptureViewportReference();
                 return 0;
             }
             if (id==ProtectExportId && HIWORD(w)==BN_CLICKED) {
@@ -10132,6 +10641,21 @@ class Window {
             return 0;
         }
         case WM_HSCROLL: {
+            const auto styleSlider=reinterpret_cast<HWND>(l);
+            if (StudioPanel() && (styleSlider==studioRotate || styleSlider==studioStrength || styleSlider==studioExposure || styleSlider==studioOpacity || styleSlider==studioBlur || styleSlider==studioFov || styleSlider==studioPanoramaExposure)) {
+                const int value=static_cast<int>(SendMessageW(styleSlider,TBM_GETPOS,0,0));
+                auto& settings=studioPanes[ClayTarget()];
+                if (styleSlider==studioRotate) settings.degrees=value;
+                else if (styleSlider==studioStrength) settings.strength=value;
+                else if (styleSlider==studioExposure) settings.exposure=value-40;
+                else if (styleSlider==studioOpacity) settings.opacity=value;
+                else if (styleSlider==studioBlur) settings.blur=value;
+                else if (styleSlider==studioFov) settings.fov=value;
+                else settings.panoramaExposure=value-40;
+                if (modelGpuScene) modelGpuScene->frame.reset();
+                Redraw();
+                return 0;
+            }
             const auto control=reinterpret_cast<HWND>(l);
             const auto pivotAxis=GetDlgCtrlID(control)-PivotSliderId;
             if (AlignmentPanel() && pivotAxis>=0 && pivotAxis<3 && control==pivotSliders[pivotAxis]) {
@@ -10207,6 +10731,16 @@ class Window {
                 SurfaceMenu(mouse);
             }
             return 0;
+        case WM_SETCURSOR: {
+            POINT cursor{};
+            if (MaterialPickerActive() && GetCursorPos(&cursor) &&
+                ScreenToClient(hwnd,&cursor) && PtInRect(&view,cursor)) {
+                static const HCURSOR eyedropper=LoadCursorW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(104));
+                SetCursor(eyedropper ? eyedropper : LoadCursorW(nullptr,IDC_ARROW));
+                return TRUE;
+            }
+            break;
+        }
         case WM_LBUTTONDBLCLK:
             if (!enlarged || !DrawingLineTool()) {
                 if (enlarged && drawingTool==PointerId && Ready() && PtInRect(&planView,mouse))
@@ -10216,6 +10750,10 @@ class Window {
             [[fallthrough]];
         case WM_LBUTTONDOWN:
         case WM_MBUTTONDOWN: {
+            if (message==WM_LBUTTONDOWN && MaterialPickerActive() && PtInRect(&view,mouse)) {
+                PickViewportMaterial(mouse);
+                return 0;
+            }
             if (message==WM_LBUTTONDOWN) {
                 if (const auto orientation=HitCameraGizmo(mouse)) {
                     gizmoPress=orientation;
@@ -10291,7 +10829,11 @@ class Window {
             } else if (mouse.y < height - Footer && PtInRect(&view, mouse)) {
                 const bool middle=message==WM_MBUTTONDOWN;
                 dragView=ViewAt(mouse);
-                if (Split3D()) { activeView=dragView; UpdateQualityLabel(); }
+                if (Split3D() && activeView!=dragView) {
+                    activeView=dragView;
+                    UpdateQualityLabel();
+                    if (studioPanes[0].active || studioPanes[1].active) Layout();
+                }
                 orbitModifier=!middle && (w&MK_CONTROL)!=0 && !cropOpen;
                 pendingCopy=!middle && (w&MK_SHIFT)!=0 && !orbitModifier && !cropOpen && !transform && Ready();
                 if (cropOpen && cropView.orientation==3 && !middle) {
@@ -10566,6 +11108,10 @@ public:
     {
         cleanMesh=result.cleanMesh;
         if (const auto& project=result.project) {
+            pbrEdits=project->pbrEdits;
+            pbrNames=project->pbrNames;
+            for (const auto& [material,edit]:pbrEdits)
+                twinMaps.emplace(material,BakeMaterialPbr(edit));
             projectPath=project->file;
             projectEmbedded=project->embedded;
             projectTextureFolder=project->textureFolder;
@@ -10681,6 +11227,11 @@ public:
                         if (!(msg.lParam&(1L<<30))) SendMessageW(hwnd,WM_COMMAND,PointerId,0);
                         continue;
                     }
+                }
+                if (msg.message==WM_KEYDOWN && msg.wParam==VK_ESCAPE && MaterialPickerActive()) {
+                    SetMaterialPicker(MaterialPicker::None);
+                    Redraw(false);
+                    continue;
                 }
                 if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE &&
                     !SendMessageW(GetFocus(), CB_GETDROPPEDSTATE, 0, 0)) {

@@ -1,3 +1,5 @@
 #include <windows.h>
 101 ICON "../assets/MagicObejct.ico"
 103 RCDATA "../assets/ClayStudio.png"
+
+104 CURSOR "../assets/PbrPicker.cur"

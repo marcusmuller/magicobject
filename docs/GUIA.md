@@ -3,9 +3,11 @@
 ## Twinmotion e GLB
 
 1. Abra o OBJ de exemplo e selecione **Twinmotion**. Compare a malha original com a otimizada e escolha qual exportar.
-2. Em **Materiais PBR**, selecione um material. Passe o mouse pela lista para ver na viewport onde ele é usado. Atribua **Cor base**, **Normal**, **Rugosidade** e **Metalicidade** aos canais que precisar.
+2. Abra **Materiais**. Use o conta-gotas na viewport ou selecione na lista. Ajuste cor base, normal, rugosidade e metalicidade com a prévia em esfera.
 3. Defina **GLB** para um arquivo com texturas incorporadas, ou **GLB + mapas** para gravar também as imagens separadas. **Dupla face** é uma propriedade do material e conserva a contagem de triângulos.
 4. Clique em **Exportar**, selecione GLB e importe o resultado no Twinmotion. Confira os canais no destino e use as imagens separadas se precisar atribuí-los manualmente.
+
+A aba Twinmotion é experimental. Em versões afetadas, o importador GLB pode ignorar os mapas de rugosidade e metalicidade. A correção TM-22337 consta nas notas do Twinmotion 2026.2 Preview. [Epic Games](https://dev.epicgames.com/documentation/twinmotion/twinmotion-2026-2-preview-release-notes)
 
 ![Aba Twinmotion com malha e materiais PBR](media/twinmotion.png)
 

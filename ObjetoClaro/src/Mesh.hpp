@@ -47,7 +47,10 @@ struct Triangle {
     int material;
     std::array<Point2, 3> uv{};
     bool mapped = false;
+    std::array<std::uint32_t,3> normals{};
 };
+std::uint32_t PackNormal(Vec3 normal);
+Vec3 UnpackNormal(std::uint32_t normal);
 struct Piece {
     std::vector<Vec3> vertices;
     std::vector<Triangle> faces;

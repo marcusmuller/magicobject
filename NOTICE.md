@@ -15,3 +15,7 @@ Project code is offered under **GPL-3.0-only**. Copyright © 2026 Marcus Müller
 - **Example.** The original model and maps in examples are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **Branding.** The code license grants no trademark rights and implies no endorsement of forks. Clearly identify the authors and support channels of a fork so users can distinguish it from the original project.
 - **Integrations.** Public binaries omit proprietary SDKs and optional vendor bridges. Install or build them separately under their applicable terms.
+
+## HDRI
+
+Os HDRIs de estúdio são do Poly Haven e são distribuídos sob CC0. / Studio HDRIs are from Poly Haven and are distributed under CC0. [Origem e licença / Source and license](docs/third-party/HDRI-CC0.md)

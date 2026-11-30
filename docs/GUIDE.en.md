@@ -3,9 +3,11 @@
 ## Twinmotion and GLB
 
 1. Open the example OBJ and select **Twinmotion**. Compare the original and optimized meshes and choose which to export.
-2. Under **PBR materials**, select a material. Hover over the list to see where it is used in the viewport. Assign **Base color**, **Normal**, **Roughness**, and **Metallic** as needed.
+2. Open **Materials**. Pick a surface with the eyedropper or select a material from the list. Adjust base color, normal, roughness, and metallic while inspecting the sphere preview.
 3. Choose **GLB** for one file with embedded textures or **GLB + maps** to also save the separate images. **Double-sided** is a material property and preserves the triangle count.
 4. Click **Export**, select GLB, and import the result into Twinmotion. Check the channels there and use the separate images if you need to assign them manually.
+
+The Twinmotion tab is experimental. In affected versions, roughness and metallic maps can be skipped on GLB import. The TM-22337 fix is listed for Twinmotion 2026.2 Preview. [Epic Games](https://dev.epicgames.com/documentation/twinmotion/twinmotion-2026-2-preview-release-notes)
 
 ![Twinmotion tab with mesh and PBR materials](media/en/twinmotion.png)
 

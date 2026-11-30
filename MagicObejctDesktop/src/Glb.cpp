@@ -115,7 +115,10 @@ struct SceneData {
         const aiColor3D diffuse(float(surface.r),float(surface.g),float(surface.b));
         material->AddProperty(&diffuse,1,AI_MATKEY_COLOR_DIFFUSE);
         const bool hasMR=pbrMapped && (!extra->second.roughness.preview.empty() || !extra->second.metallic.preview.empty());
-        const float metalness = hasMR ? 1.f : 0.f, roughness = hasMR ? 1.f : .8f;
+        const auto* uniformRoughness=hasExtra && extra->second.roughness.preview.size()==1
+            ? &extra->second.roughness.preview.front() : nullptr;
+        const float metalness=hasMR ? 1.f : 0.f;
+        const float roughness=hasMR ? 1.f : uniformRoughness ? ((*uniformRoughness>>16)&255)/255.f : .8f;
         const int twoSided = doubleSided || (hasExtra && extra->second.foliage);
         material->AddProperty(&metalness, 1, AI_MATKEY_METALLIC_FACTOR);
         material->AddProperty(&roughness, 1, AI_MATKEY_ROUGHNESS_FACTOR);
@@ -175,8 +178,7 @@ struct SceneData {
             mesh->mNumFaces = static_cast<unsigned>(faces.size());
             mesh->mFaces = new aiFace[mesh->mNumFaces];
 
-            // The shared model stores per-corner UVs and no source normals.
-            // Keep UV seams and the flat shading used by the preview.
+            // Keep UV seams and use imported corner normals in GLB when available.
             using Corner = std::tuple<unsigned, float, float, float, float, float>;
             std::map<Corner, unsigned> indices;
             std::vector<aiVector3D> vertices, normals, uv;
@@ -186,11 +188,16 @@ struct SceneData {
                 const auto b = piece.vertices.at(face.v[1]);
                 const auto c = piece.vertices.at(face.v[2]);
                 const auto normal = Convert(claro::Unit(claro::Cross(claro::operator-(b, a), claro::operator-(c, a))));
-                const auto direction = normal.SquareLength() > 0 ? normal : aiVector3D(0, 1, 0);
+                const auto geometricNormal=normal.SquareLength()>0 ? normal : aiVector3D(0,1,0);
                 auto& out = mesh->mFaces[i];
                 out.mNumIndices = 3;
                 out.mIndices = new unsigned[3];
                 for (unsigned j = 0; j < 3; ++j) {
+                    auto direction=geometricNormal;
+                    if (!fbx && face.normals[j]) {
+                        const auto authored=Convert(claro::UnpackNormal(face.normals[j]));
+                        if (authored*geometricNormal>0.f) direction=authored;
+                    }
                     const auto coord = group.second ? face.uv[j] : claro::Point2{};
                     const float u = float(coord.x), v = float(coord.y);
                     if (!std::isfinite(u) || !std::isfinite(v))

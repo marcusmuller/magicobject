@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$DesktopExe,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [string]$ArtifactPrefix = 'MagicObject-Desktop-v0.1.8-beta'
+    [string]$ArtifactPrefix = 'MagicObject-Desktop-v0.1.8.2-beta'
 )
 $ErrorActionPreference = 'Stop'
 if ($ArtifactPrefix -notmatch '^MagicObject-Desktop-[A-Za-z0-9.-]+$') {
@@ -19,6 +19,7 @@ try {
     Copy-Item -LiteralPath "$root/docs/REQUISITOS.md","$root/docs/REQUIREMENTS.en.md","$root/docs/INTEGRACOES.md" -Destination $stage.FullName
     $skpTools = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'Ferramentas/SKP') -Force).FullName
     Copy-Item -LiteralPath "$root/MagicObejctDesktop/tools/SketchUp/Configurar-SKP.cmd","$root/MagicObejctDesktop/tools/SketchUp/Configurar-SKP.ps1","$root/ObjetoClaro/src/SketchUpReader.cpp" -Destination $skpTools
+    Copy-Item -LiteralPath "$root/MagicObejctDesktop/assets/HDRI" -Destination $stage.FullName -Recurse
     Set-Content -LiteralPath (Join-Path $stage.FullName 'language.cfg') -Value 'pt' -Encoding Ascii
     & tar.exe -a -cf (Join-Path $dest "$ArtifactPrefix-Portatil-Windows-x64.zip") -C $stage.FullName .
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compactar o app portátil.' }
