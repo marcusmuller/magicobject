@@ -1,57 +1,57 @@
 # MagicObject Desktop
 
-**Otimize e prepare modelos 3D para bibliotecas de arquitetura e visualização. Grátis para Windows x64.** Versão **v0.1.8.2-beta**.
+**Optimize and prepare 3D models for architectural libraries and visualization. Free for Windows x64.** Version **v0.1.8.2-beta**.
 
-Português (Brasil) · [English](README.en.md) · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Apoie o projeto](SUPPORT.md)
+English · [Português (Brasil)](README.pt-BR.md) · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Support the project](SUPPORT.md#english)
 
-Abra um modelo, compare a malha original com a otimizada e refine materiais, medidas e símbolos 2D antes de exportar. Gere **GSM/LCF** para bibliotecas do **Archicad**, **GLB** para o **Twinmotion** e outros programas compatíveis com GLB, ou **FBX** para o editor de ativos personalizados do **Enscape**, Twinmotion, Blender e outros aplicativos que aceitam FBX. [Formatos aceitos pelo Enscape](https://documentation.chaos.com/space/ENSCAPE/840597529/Custom%2BAsset%2BLibrary)
+Open a model, compare its original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use **GSM/LCF** for **Archicad** libraries, **GLB** for **Twinmotion** and other GLB-compatible apps, or **FBX** for the **Enscape** Custom Asset Editor, Twinmotion, Blender, and other tools that support FBX. [Enscape supported formats](https://documentation.chaos.com/space/ENSCAPE/840597529/Custom%2BAsset%2BLibrary)
 
-![Editor do MagicObject com a aba Twinmotion](docs/media/twinmotion.png)
+![MagicObject editor showing the Twinmotion tab](docs/media/en/twinmotion.png)
 
-Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIDE.pt-BR.md#twinmotion-e-glb)
+Configure PBR channels by material and export GLB with embedded textures or separate maps. [Twinmotion](docs/GUIDE.en.md#twinmotion-and-glb)
 
-> **Twinmotion experimental.** Alguns modelos ou mapas podem não funcionar como esperado. A versão do Twinmotion pode afetar a importação. Use **GLB + mapas** para levar os PNGs separados, se necessário.
+> **Experimental Twinmotion tab.** Some models or maps may fail to import as expected. Results can vary with the Twinmotion version. Use **GLB + maps** to export separate PNGs when needed.
 
-## O que você pode fazer
+## Features
 
-- Comparar as malhas lado a lado, navegar com órbita e inspecionar materiais em Clay, aramado ou Raio X.
-- Ajustar dimensões, unidades, origem, pivô e posição. Trabalhar no objeto inteiro, por peça, por grupo ou com seleção por caixa.
-- Localizar texturas, revisar projeções com UV Checker e exportar as imagens usadas na cena.
-- Criar e editar símbolos em planta, frontal, lateral e isometria ou axonometria. Exportar DXF com símbolos e, opcionalmente, uma malha 3D de faces coloridas.
-- Usar um modelo local no Ollama para sugerir melhorias de simbologia, nomes e mapeamento, com revisão antes de aplicar.
-- Trabalhar em lote, salvar projetos .magicob com texturas incorporadas ou vinculadas e preparar GSM/LCF com autoria e imagem do produto.
+- Compare meshes side by side and inspect them in Clay, wireframe or X-ray views.
+- Adjust dimensions, units, origin, pivot and placement. Work with whole objects, parts, groups or a box selection.
+- Find missing textures, check UVs and export texture images used in the scene.
+- Build and edit top, front, side and parallel 2D drawings. Export them to DXF with optional colored 3D faces.
+- Ask a local Ollama model to suggest 2D improvements, names and texture mapping changes. Review suggestions before applying them.
+- Process files in batches, save editable .magicob projects, and make GSM/LCF packages with authorship and product imagery.
 
-## Comece pelo exemplo
+## Try the example
 
-1. Baixe o instalador ou o ZIP portátil em [Releases](https://github.com/marcusmuller/magicobject/releases). Extraia todo o ZIP para usar a versão portátil.
-2. Abra [banco.obj](examples/banco/banco.obj) mantendo o MTL e os dois mapas na mesma pasta. O exemplo foi criado para este projeto e pode ser reutilizado sob CC0.
-3. Explore as vistas original e otimizada. Abra **Transformar** para conferir as medidas e **Mapeamento** para inspecionar os UVs.
-4. Edite uma vista em **Editar desenho** e use **Salvar DXF**. Para retomar o trabalho depois, use **Salvar projeto**.
+1. Download the installer or portable ZIP from [Releases](https://github.com/marcusmuller/magicobject/releases). Extract the entire portable archive.
+2. Open [banco.obj](examples/banco/banco.obj) and keep its MTL and two maps in the same directory. The project’s original example is available under CC0.
+3. Compare the two viewports, inspect dimensions under **Transform** and check UVs under **Mapping**.
+4. Use **Edit drawing** and **Save DXF**. Use **Save project** if you want to edit the model again later.
 
-![Órbita automática em torno do modelo na viewport](docs/media/auto-orbita.gif)
+![Automatic viewport orbit around the example model](docs/media/en/auto-orbit.gif)
 
-[Galeria e tutoriais](docs/GUIDE.pt-BR.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUIREMENTS.pt-BR.md) · [Compilar](docs/BUILD.md)
+[Gallery and walkthroughs](docs/GUIDE.en.md) · [Full illustrated manual](docs/manual/README.md#english) · [Formats and requirements](docs/REQUIREMENTS.en.md) · [Building from source](docs/BUILD.md)
 
-## Atualizações
+## Updates
 
-Ao iniciar, o MagicObject consulta os lançamentos públicos do GitHub. Quando encontra uma versão mais nova com instalador compatível, o rodapé mostra **Atualização disponível**. Abra o aviso para ler as novidades e escolha **Atualizar**, **Pular essa versão** ou **Lembre-me mais tarde**.
+At startup, MagicObject checks public GitHub releases. When it finds a newer version with a compatible installer, **Update available** appears in the footer. Open it to read the release notes and choose **Update**, **Skip this version**, or **Remind me later**.
 
-Se você baixar um instalador mais novo manualmente, ele reconhece a instalação registrada no Windows e oferece **Atualizar** ou **Cancelar**. Ao executar o instalador da mesma versão, você pode reparar ou remover a instalação.
+When you download a newer installer manually, it detects the installation registered in Windows and offers **Update** or **Cancel**. Run the installer for the same version to repair or remove the installation.
 
-## Pré-requisitos
+## Requirements
 
-O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUIREMENTS.pt-BR.md) antes de escolher o formato.
+MagicObject runs on Windows x64 and imports FBX, GLB/glTF, OBJ, STL, and DAE without a separate 3D editor. GSM/LCF export uses Graphisoft's local converter. BLEND import uses Blender. RFA import requires a working Revit 2026 session with the bridge. See the [format and requirements table](docs/REQUIREMENTS.en.md) for details.
 
-## SketchUp (SKP experimental)
+## SketchUp (experimental SKP import)
 
-Após instalar o MagicObject, use `Tools\SKP\Configure-SKP.cmd` ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIDE.pt-BR.md#abrir-skp-direto)
+The script path below applies to v0.1.8.2-beta and later. In earlier releases, open an SKP file in MagicObject to start the setup.
 
-## Ajude a manter o MagicObject
+After installing MagicObject, open `Tools\SKP\Configure-SKP.cmd` or accept the prompt when opening an SKP with missing components. Setup requires the official Trimble ZIP and internet access and builds the reader locally. Allow about 2 GB or more if the C++ tools are missing. To skip this setup, export as DAE from SketchUp. [Setup guide](docs/GUIDE.en.md#open-skp-files-directly)
 
-O MagicObject é grátis e de código aberto. As doações ajudam a pagar o tempo de manutenção, os testes com versões diferentes dos programas de arquitetura e a melhoria da documentação. Se ele economizou algumas horas no seu trabalho e cabe no seu orçamento, considere contribuir com o valor que fizer sentido para você. Compartilhar um exemplo que possa ser reproduzido, traduzir a interface ou enviar uma correção também ajuda.
+## Support MagicObject
 
-[Doações no Brasil e no exterior](SUPPORT.md) · [Como contribuir](CONTRIBUTING.md) · [Relatar um problema](https://github.com/marcusmuller/magicobject/issues/new/choose)
+MagicObject is free and open source. Donations help cover maintenance time, compatibility testing with different architectural tools, and better documentation. If it saves you time and you have room in your budget, please consider contributing an amount that feels right to you. Sharing a reproducible example, translating a screen, or submitting a fix also helps.
 
-A interface está em português, inglês e espanhol. O código próprio é licenciado sob [GPL-3.0-only](LICENSE). Dependências, amostras e marca têm [avisos próprios](NOTICE.md).
+[Donation options](SUPPORT.md#english) · [Contributing](CONTRIBUTING.md#english) · [Report an issue](https://github.com/marcusmuller/magicobject/issues/new/choose)
 
-
+The app is available in Brazilian Portuguese, English and Spanish. The project’s own code is licensed under [GPL-3.0-only](LICENSE). See the [notices](NOTICE.md) for dependencies, examples and branding.
