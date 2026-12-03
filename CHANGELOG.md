@@ -1,12 +1,28 @@
 # Changelog / Histórico
 
+## v0.1.8.1-beta
+
+### Português (Brasil)
+
+- Aba Twinmotion com escolha da malha original ou otimizada, materiais PBR por canal, dupla face e saída GLB com mapas opcionais.
+- Viewports com ícones, órbita pelo gizmo, Clay por vista e menus gráficos alinhados ao tema.
+- Destaque temporário de materiais no mapeamento UV e em PBR. Painel de edição mais enxuto.
+
+### English
+
+- Twinmotion tab with original or optimized mesh selection, per-channel PBR materials, double-sided materials, and GLB output with optional separate maps.
+- Viewport mode icons, gizmo orbit, per-viewport Clay, and graphics menus matching the app theme.
+- Temporary material highlighting in UV mapping and PBR. Streamlined edit panel.
+
+
 ## v0.1.8-beta
 
-- Órbita mais fluida em Clay e nos dois modos de Raio X. O Direct3D calcula a iluminação e as arestas no modo GPU. Em CPU, o app reaproveita a vista parada e desenha as arestas em paralelo.
-- A edição UV responde melhor em modelos pesados e recupera a aceleração ao voltar de CPU para GPU ou Automático.
-- Contornos 2D mais contínuos com preservação dos vãos. O editor ampliado ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando.
-- A logo da autoria mantém a proporção na apresentação dos objetos Archicad e abre o site cadastrado.
-- As notas aparecem na primeira abertura, uma vez por perfil do Windows.
+- Órbita mais fluida em Clay, nos dois modos de Raio X e na edição UV de modelos pesados.
+- Galeria Clay flutuante com 18 estilos, prévias renderizadas em estúdio e troca ao vivo na viewport.
+- Contornos 2D mais contínuos, com preservação dos vãos. O editor ganhou círculo, elipse, retângulo, mão livre e Bézier. Espaço volta à seleção e Esc encerra o comando ativo.
+- Menu Opções compacto no topo, com atalhos para abrir modelos e projetos, importar em lote, salvar projetos, exportar modelos e DXF, acessar a ajuda, buscar atualizações e sair. O botão Doar fica no cabeçalho.
+
+**English**. Smoother Clay, X-ray, and UV editing on heavy meshes. Floating Clay gallery with 18 studio-rendered presets. More continuous 2D outlines, plus circle, ellipse, rectangle, freehand, and Bézier tools. Space selects and Esc cancels the active drawing command. A compact Options menu gathers the main commands and shortcuts.
 
 ## v0.1.7-beta
 

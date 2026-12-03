@@ -1,5 +1,19 @@
 # Gallery and quick start
 
+## Twinmotion and GLB
+
+1. Open the example OBJ and select **Twinmotion**. Compare the original and optimized meshes and choose which to export.
+2. Under **PBR materials**, select a material. Hover over the list to see where it is used in the viewport. Assign **Base color**, **Normal**, **Roughness**, and **Metallic** as needed.
+3. Choose **GLB** for one file with embedded textures or **GLB + maps** to also save the separate images. **Double-sided** is a material property and preserves the triangle count.
+4. Click **Export**, select GLB, and import the result into Twinmotion. Check the channels there and use the separate images if you need to assign them manually.
+
+![Twinmotion tab with mesh and PBR materials](media/en/twinmotion.png)
+
+The gear menu groups environment, edge smoothing, orbit direction, renderer, and quality. The background follows the theme by default. Click the gizmo to orient the view or drag it to orbit. On the **Mapping** tab, hover over a material to see where it is used.
+
+![UV mapping in the current English interface](media/en/mapping-current.png)
+
+
 [Português (Brasil)](GUIA.md)
 
 ## Open and inspect
