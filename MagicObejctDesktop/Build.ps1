@@ -19,7 +19,7 @@ $flags = @('/nologo','/utf-8','/std:c++17','/MD','/EHsc','/O2','/DNDEBUG','/DUNI
     "/I$assimp/include","/I$assimpBin/include","/I$assimp/contrib/zlib","/I$assimpBin/contrib/zlib",
     "/I$assimp/contrib/rapidjson/include")
 $sources = @("$desktop/src/Main.cpp","$desktop/src/Language.cpp","$desktop/src/Dialog.cpp","$desktop/src/DesktopVisuals.cpp","$desktop/src/Glb.cpp","$desktop/src/MeshCleanup.cpp","$desktop/src/LibraryExport.cpp","$desktop/src/Assistant.cpp","$desktop/src/DrawingReview.cpp","$desktop/src/Project.cpp","$core/src/Mesh.cpp",
-    "$desktop/src/Import.cpp","$desktop/src/Update.cpp","$core/src/HardwarePreview.cpp","$core/src/Package.cpp","$meshopt/simplifier.cpp",
+    "$desktop/src/Import.cpp","$desktop/src/Update.cpp","$core/src/HardwarePreview.cpp","$core/src/StudioEnvironment.cpp","$core/src/Package.cpp","$meshopt/simplifier.cpp",
     "$clipper/src/clipper.engine.cpp","$clipper/src/clipper.offset.cpp")
 $libraries = @($lib.FullName,"$assimpBin/contrib/zlib/zlibstatic.lib",'User32.lib','Gdi32.lib','Gdiplus.lib',
     'Comdlg32.lib','Comctl32.lib','Shell32.lib','Shlwapi.lib','XmlLite.lib','Ole32.lib','WindowsCodecs.lib',

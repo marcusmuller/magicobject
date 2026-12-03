@@ -110,7 +110,7 @@ function Install-Compiler([string]$Scratch) {
         '--add','Microsoft.VisualStudio.Component.Windows11SDK.26100')
     $result = Start-Process -FilePath $installer -ArgumentList $flags -PassThru -Wait
     if ($result.ExitCode -eq 3010) {
-        $message = 'Reinicie e execute Configurar-SKP.cmd de novo. / Restart and run Configurar-SKP.cmd again.'
+        $message = 'Reinicie e execute Configure-SKP.cmd de novo. / Restart and run Configure-SKP.cmd again.'
         if ($Graphical) { Skp-Message $message }
         else { Write-Host $message }
         exit 2

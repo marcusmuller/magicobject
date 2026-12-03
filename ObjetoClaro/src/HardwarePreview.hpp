@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Mesh.hpp"
+#include "StudioEnvironment.hpp"
 
 #include <memory>
 
@@ -30,6 +31,8 @@ struct PreviewSceneBatch {
     const Surface* edited;
     unsigned first,count;
     unsigned pane=0;
+    const Surface* studioBase=nullptr;
+    std::array<const Surface*,3> studioMaps{};
 };
 
 struct PreviewSceneCamera {
@@ -44,15 +47,18 @@ struct PreviewSceneCamera {
 };
 
 struct PreviewSceneStyle {
-    enum class Mode { Materials, Clay, XRay, XRayHidden };
+    enum class Mode { Materials, Clay, XRay, XRayHidden, Studio };
     Mode mode=Mode::Materials;
     std::uint32_t color=0;
     float gloss=0, metal=0;
     bool iridescent=false, dark=false;
+    std::shared_ptr<const StudioEnvironment> environment;
+    float panoramaOpacity=0,panoramaBlur=0;
     bool operator==(const PreviewSceneStyle& other) const
     {
         return mode==other.mode && color==other.color && gloss==other.gloss &&
-            metal==other.metal && iridescent==other.iridescent && dark==other.dark;
+            metal==other.metal && iridescent==other.iridescent && dark==other.dark && environment==other.environment &&
+            panoramaOpacity==other.panoramaOpacity && panoramaBlur==other.panoramaBlur;
     }
 };
 

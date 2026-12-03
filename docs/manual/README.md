@@ -2,7 +2,7 @@
 
 [English](#english)
 
-O manual completo do MagicObject Desktop está em revisão. Esta página receberá o documento aprovado. Enquanto isso, o [guia ilustrado](../GUIA.md) já mostra os fluxos de importação, ajustes, mapeamento UV, edição de símbolos e exportação.
+O manual completo do MagicObject Desktop está em revisão. Esta página receberá o documento aprovado. Enquanto isso, o [guia ilustrado](../GUIDE.pt-BR.md) já mostra os fluxos de importação, ajustes, mapeamento UV, edição de símbolos e exportação.
 
 ## English
 

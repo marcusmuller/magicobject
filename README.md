@@ -1,14 +1,16 @@
 # MagicObject Desktop
 
-**Prepare modelos 3D para bibliotecas de arquitetura. Grátis para Windows x64.** Versão **v0.1.8.1-beta**.
+**Otimize e prepare modelos 3D para bibliotecas de arquitetura e visualização. Grátis para Windows x64.** Versão **v0.1.8.2-beta**.
 
 Português (Brasil) · [English](README.en.md) · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Apoie o projeto](SUPPORT.md)
 
-Abra um modelo, compare a malha original com a otimizada e refine materiais, medidas e símbolos 2D antes de exportar. Use o MagicObject para preparar objetos para o Archicad, criar um DXF de documentação ou reaproveitar a geometria em outras ferramentas.
+Abra um modelo, compare a malha original com a otimizada e refine materiais, medidas e símbolos 2D antes de exportar. Gere **GSM/LCF** para bibliotecas do **Archicad**, **GLB** para o **Twinmotion** e outros programas compatíveis com GLB, ou **FBX** para o editor de ativos personalizados do **Enscape**, Twinmotion, Blender e outros aplicativos que aceitam FBX. [Formatos aceitos pelo Enscape](https://documentation.chaos.com/space/ENSCAPE/840597529/Custom%2BAsset%2BLibrary)
 
 ![Editor do MagicObject com a aba Twinmotion](docs/media/twinmotion.png)
 
-Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIA.md#twinmotion-e-glb)
+Configure canais PBR por material e exporte GLB com texturas incorporadas ou mapas separados. [Fluxo Twinmotion](docs/GUIDE.pt-BR.md#twinmotion-e-glb)
+
+> **Twinmotion experimental.** Alguns modelos ou mapas podem não funcionar como esperado. A versão do Twinmotion pode afetar a importação. Use **GLB + mapas** para levar os PNGs separados, se necessário.
 
 ## O que você pode fazer
 
@@ -28,7 +30,7 @@ Configure canais PBR por material e exporte GLB com texturas incorporadas ou map
 
 ![Órbita automática em torno do modelo na viewport](docs/media/auto-orbita.gif)
 
-[Galeria e tutoriais](docs/GUIA.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUISITOS.md) · [Compilar](docs/BUILD.md)
+[Galeria e tutoriais](docs/GUIDE.pt-BR.md) · [Manual ilustrado detalhado](docs/manual/README.md) · [Formatos, instalação e licenças externas](docs/REQUIREMENTS.pt-BR.md) · [Compilar](docs/BUILD.md)
 
 ## Atualizações
 
@@ -38,11 +40,11 @@ Se você baixar um instalador mais novo manualmente, ele reconhece a instalaçã
 
 ## Pré-requisitos
 
-O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUISITOS.md) antes de escolher o formato.
+O núcleo roda em Windows x64 e importa FBX, GLB/glTF, OBJ, STL e DAE sem instalar outros editores 3D. GSM/LCF usam o conversor local da Graphisoft. BLEND usa Blender. RFA pede uma sessão utilizável do Revit 2026 com o conector. SKP direto pede um leitor opcional criado a partir do SDK oficial da Trimble. Consulte a [matriz de pré-requisitos](docs/REQUIREMENTS.pt-BR.md) antes de escolher o formato.
 
 ## SketchUp (SKP experimental)
 
-Após instalar o MagicObject, use Ferramentas → SKP → Configurar-SKP.cmd ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIA.md#abrir-skp-direto)
+Após instalar o MagicObject, use `Tools\SKP\Configure-SKP.cmd` ou aceite a oferta do app ao abrir um SKP sem os componentes. A configuração pede o ZIP oficial da Trimble, requer internet e compila o leitor localmente. Se faltarem ferramentas C++, reserve cerca de 2 GB ou mais. Para abrir a geometria sem essa configuração, exporte como DAE no SketchUp. [Passo a passo](docs/GUIDE.pt-BR.md#abrir-skp-direto)
 
 ## Ajude a manter o MagicObject
 

@@ -16,7 +16,7 @@ namespace claro {
 namespace fs=std::filesystem;
 namespace {
 
-constexpr char Signature[]="MagicOb/v2";
+constexpr char Signature[]="MagicOb/v4";
 constexpr std::uint32_t Limit=50'000'000;
 
 class Archive {
@@ -28,6 +28,7 @@ public:
     Archive(std::istream& stream,std::uint64_t bytes) : input(&stream),remaining(bytes) {}
     Archive(std::ostream& stream) : output(&stream) {}
     bool Reading() const { return input!=nullptr; }
+    bool preserveNormals=true;
 
     static void Invalid() { throw std::runtime_error("Projeto MagicObejct inválido, incompleto ou de versão incompatível."); }
 
@@ -107,6 +108,8 @@ public:
         Value(face.material);
         for (auto& corner : face.uv) Value(corner);
         Value(face.mapped);
+        if (preserveNormals)
+            for (auto& normal:face.normals) Value(normal);
     }
     void Value(Piece& piece)
     {
@@ -193,6 +196,36 @@ public:
             key(k); Value(coverage.first); Values(coverage.second);
         });
         exchange(s.hatchSeeds,1'000'000,[&](auto& id,auto& seed) { Value(id); Value(seed); });
+    }
+
+    void Pbr(ProjectSettings& settings)
+    {
+        auto count=static_cast<unsigned>(settings.pbrEdits.size());
+        Value(count);
+        if (count>100'000) Invalid();
+        const auto transfer=[&](int key,MaterialPbrEdit& edit) {
+            Value(edit.roughness); Value(edit.normalStrength); Value(edit.bump);
+            if (edit.roughness< -1 || edit.roughness>100 || edit.normalStrength<0 || edit.normalStrength>200)
+                Invalid();
+            Image(edit.source.baseColor,true); Image(edit.source.normal,true);
+            Image(edit.source.roughness,true); Image(edit.source.metallic,true);
+            for (auto& name:settings.pbrNames[key]) Value(name);
+        };
+        if (Reading()) {
+            while (count--) {
+                int key{};
+                Value(key);
+                const auto [entry,inserted]=settings.pbrEdits.try_emplace(key);
+                if (!inserted) Invalid();
+                transfer(key,entry->second);
+            }
+        } else {
+            for (auto& [id,edit]:settings.pbrEdits) {
+                auto key=id;
+                Value(key);
+                transfer(key,edit);
+            }
+        }
     }
 
     void Mesh(Model& model,bool embedded)
@@ -288,12 +321,13 @@ void WriteProject(const ProjectSettings& settings,const Model& model)
     } cleanup{temp};
     std::ofstream stream(temp,std::ios::binary);
     Archive archive(stream);
-    auto signature=std::string(Signature);
+    auto signature=std::string(settings.pbrEdits.empty() ? "MagicOb/v3" : Signature);
     auto copy=settings;
     archive.Value(signature);
     archive.Settings(copy);
     // The write archive only reads model values.
     archive.Mesh(const_cast<Model&>(model),settings.embedded);
+    if (signature==Signature) archive.Pbr(copy);
     stream.close();
     if (!stream || !MoveFileExW(temp.c_str(),settings.file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
         throw std::runtime_error("Não foi possível concluir a gravação do projeto.");
@@ -305,12 +339,14 @@ ImportedSource ReadProject(const fs::path& file)
     Archive archive(stream,fs::file_size(file));
     std::string signature;
     archive.Value(signature);
-    if (signature!=Signature && signature!="MagicOb/v1") Archive::Invalid();
+    if (signature!=Signature && signature!="MagicOb/v3" && signature!="MagicOb/v2" && signature!="MagicOb/v1") Archive::Invalid();
     auto settings=std::make_shared<ProjectSettings>();
     settings->file=file;
-    archive.Settings(*settings,signature==Signature);
+    archive.preserveNormals=signature==Signature || signature=="MagicOb/v3";
+    archive.Settings(*settings,signature!="MagicOb/v1");
     Model model;
     archive.Mesh(model,settings->embedded);
+    if (signature==Signature) archive.Pbr(*settings);
     if (model.pieces.empty() || !Count(model.pieces) || stream.peek()!=std::char_traits<char>::eof()) Archive::Invalid();
     if (!settings->embedded) RestoreLinked(*settings,model);
     return {settings->source.empty() ? file : settings->source,std::move(model),std::move(settings)};

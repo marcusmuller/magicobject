@@ -1,5 +1,19 @@
 # Changelog / Histórico
 
+## v0.1.8.2-beta
+
+### Português (Brasil)
+
+- Estúdio PBR com iluminação HDRI, fundo panorâmico opcional e captura da viewport.
+- Editor de materiais com esfera de prévia, ajustes PBR e conta-gotas no Mapeamento.
+- A aba Twinmotion é experimental e pode falhar em alguns casos. A importação de mapas depende da versão do Twinmotion.
+
+### English
+
+- PBR Studio with HDRI lighting, an optional panoramic background, and viewport capture.
+- Material editor with a sphere preview, PBR controls, and a picker in Mapping.
+- The Twinmotion tab is experimental and may fail in some cases. Map import depends on the Twinmotion version.
+
 ## v0.1.8.1-beta
 
 ### Português (Brasil)

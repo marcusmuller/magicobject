@@ -4,7 +4,7 @@ Use o **Developer PowerShell for VS 2022** para x64, com MSVC, Windows SDK, CMak
 
 Use **x64 Developer PowerShell for VS 2022** with MSVC, Windows SDK, CMake and Ninja. The core build requires no CAD SDK.
 
-1. Extraia o arquivo assimp-5.4.3-fontes.zip do pacote de código correspondente à versão na raiz da árvore de fontes. Alternativa para desenvolvimento: use a tag [Assimp v5.4.3](https://github.com/assimp/assimp/tree/v5.4.3) em assimp-5.4.3. / Extract the release's Assimp archive into the root. For development, the upstream v5.4.3 tag is an alternative.
+1. Extraia o arquivo assimp-5.4.3-source.zip do pacote de código correspondente à versão na raiz da árvore de fontes. Alternativa para desenvolvimento: use a tag [Assimp v5.4.3](https://github.com/assimp/assimp/tree/v5.4.3) em assimp-5.4.3. / Extract the release's Assimp archive into the root. For development, the upstream v5.4.3 tag is an alternative.
 2. Execute / Run from the root:
 
     ~~~powershell
@@ -16,7 +16,7 @@ Use **x64 Developer PowerShell for VS 2022** with MSVC, Windows SDK, CMake and N
 
 **Projeto / Layout**. MagicObejctDesktop/src contém a interface, importação, exportação, projetos e IA. ObjetoClaro/src contém a geometria compartilhada, o DXF e a infraestrutura de empacotamento. A grafia histórica dos diretórios e do executável preserva a compatibilidade com o build.
 
-**Adaptadores opcionais / Optional bridges**. SketchUpReader.cpp contém o leitor para o SDK C++ da Trimble. Use as bibliotecas e dependências do mesmo SDK em x64. Para Revit, instale .NET SDK 8 e Revit 2026 localmente, execute dotnet build MagicObejctDesktop/tools/RevitBridge/RevitBridge.csproj -c Release e coloque a DLL compilada ao lado de Instalar-Conector.ps1 antes de executá-lo. A configuração depende do caminho do Revit na máquina. Nenhum SDK proprietário é necessário para compilar o executável principal.
+**Adaptadores opcionais / Optional bridges**. SketchUpReader.cpp contém o leitor para o SDK C++ da Trimble. Use as bibliotecas e dependências do mesmo SDK em x64. Para Revit, instale .NET SDK 8 e Revit 2026 localmente, execute dotnet build MagicObejctDesktop/tools/RevitBridge/RevitBridge.csproj -c Release e coloque a DLL compilada ao lado de Install-Connector.ps1 antes de executá-lo. A configuração depende do caminho do Revit na máquina. Nenhum SDK proprietário é necessário para compilar o executável principal.
 
 Antes de enviar uma correção, compile e abra o OBJ de exemplo, exporte DXF, salve/reabra um .magicob e verifique as strings da interface em PT/EN/ES. / Before submitting a change, build and run the example, export DXF, save and reopen a project, and check relevant translations.
  

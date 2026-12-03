@@ -339,9 +339,9 @@ UI_STRING(L"Tipo de linha em corte", L"Section line type", L"Tipo de línea en s
 UI_STRING(L"Atualização disponível", L"Update available", L"Actualización disponible")
 UI_STRING(L"Novidades desta versão", L"What's new", L"Novedades de esta versión")
 UI_STRING(L"Continuar", L"Continue", L"Continuar")
-UI_STRING(L"• Órbita mais fluida em Clay, Raio X e edição UV.\n\n• Galeria Clay com 18 estilos e troca ao vivo na viewport.\n\n• Contornos 2D mais contínuos e novas ferramentas de desenho.",
-          L"• Smoother orbiting in Clay, X-ray, and UV editing.\n\n• Clay gallery with 18 styles and live viewport updates.\n\n• Cleaner 2D contours and new drawing tools.",
-          L"• Órbita más fluida en Clay, Rayos X y edición UV.\n\n• Galería Clay con 18 estilos y cambios en directo en la vista 3D.\n\n• Contornos 2D más continuos y nuevas herramientas de dibujo.")
+UI_STRING(L"• Estúdio PBR com iluminação HDRI, fundo panorâmico opcional e captura da viewport.\n\n• Editor de materiais com esfera de prévia, ajustes PBR e conta-gotas no Mapeamento.\n\n• A aba Twinmotion é experimental e pode falhar em alguns casos. A importação de mapas depende da versão do Twinmotion.",
+    L"• PBR Studio with HDRI lighting, an optional panoramic background, and viewport capture.\n\n• Material editor with a sphere preview, PBR controls, and a picker in Mapping.\n\n• The Twinmotion tab is experimental and may fail in some cases. Map import depends on the Twinmotion version.",
+    L"• Estudio PBR con iluminación HDRI, fondo panorámico opcional y captura de la vista.\n\n• Editor de materiales con vista previa en esfera, controles PBR y cuentagotas en Mapeo.\n\n• La pestaña Twinmotion es experimental y puede fallar en algunos casos. La importación de mapas depende de la versión de Twinmotion.")
 UI_STRING(L"Baixando atualização…", L"Downloading update…", L"Descargando actualización…")
 UI_STRING(L"Esta versão não inclui notas.", L"This release has no notes.", L"Esta versión no incluye notas.")
 UI_STRING(L"Pular essa versão", L"Skip this version", L"Omitir esta versión")
@@ -455,3 +455,39 @@ UI_STRING(L"Materiais PBR", L"PBR materials", L"Materiales PBR")
 UI_STRING(L"Carregar imagem…", L"Load image…", L"Cargar imagen…")
 UI_STRING(L"Trocar imagem…", L"Replace image…", L"Cambiar imagen…")
 UI_STRING(L"Remover mapa", L"Remove map", L"Quitar mapa")
+
+UI_STRING(L"Estilo", L"Style", L"Estilo")
+UI_STRING(L"Estúdio · PBR", L"Studio · PBR", L"Estudio · PBR")
+UI_STRING(L"Fundo de estúdio", L"Studio background", L"Fondo de estudio")
+UI_STRING(L"Rotação da luz", L"Light rotation", L"Rotación de la luz")
+UI_STRING(L"Intensidade", L"Intensity", L"Intensidad")
+
+UI_STRING(L"Predefinições HDRI", L"HDRI presets", L"Ajustes HDRI")
+UI_STRING(L"Abrir HDRI…", L"Open HDRI…", L"Abrir HDRI…")
+UI_STRING(L"Carregando HDRI…", L"Loading HDRI…", L"Cargando HDRI…")
+UI_STRING(L"Não foi possível carregar o HDRI.", L"Could not load the HDRI.", L"No se pudo cargar el HDRI.")
+UI_STRING(L"Rotação do ambiente", L"Environment rotation", L"Rotación del entorno")
+UI_STRING(L"Exposição", L"Exposure", L"Exposición")
+UI_STRING(L"Iluminação de estúdio", L"Studio lights", L"Luces de estudio")
+UI_STRING(L"Sem predefinições HDRI", L"No HDRI presets", L"Sin ajustes HDRI")
+
+UI_STRING(L"Mostrar panorama HDRI", L"Show HDRI panorama", L"Mostrar panorama HDRI")
+UI_STRING(L"Opacidade do panorama", L"Panorama opacity", L"Opacidad del panorama")
+UI_STRING(L"Desfoque do panorama", L"Panorama blur", L"Desenfoque del panorama")
+
+UI_STRING(L"Usar HDRI como fundo", L"Use HDRI as background", L"Usar HDRI como fondo")
+UI_STRING(L"Vista atual · fundo branco", L"Current view · white background", L"Vista actual · fondo blanco")
+UI_STRING(L"Vista atual · fundo da viewport", L"Current view · viewport background", L"Vista actual · fondo de vista")
+UI_STRING(L"Original · fundo branco", L"Original · white background", L"Original · fondo blanco")
+
+UI_STRING(L"Abertura do panorama", L"Panorama field of view", L"Campo visual del panorama")
+
+UI_STRING(L"Exposição do panorama", L"Panorama exposure", L"Exposición del panorama")
+
+UI_STRING(L"Materiais", L"Materials", L"Materiales")
+UI_STRING(L"‹ Twinmotion", L"‹ Twinmotion", L"‹ Twinmotion")
+UI_STRING(L"Selecionar material na viewport", L"Pick material in the viewport", L"Elegir material en la vista")
+UI_STRING(L"Clique numa peça para selecionar o material.", L"Click a part to pick its material.", L"Haz clic en una pieza para elegir el material.")
+UI_STRING(L"Converter bump em normal…", L"Convert bump to normal…", L"Convertir relieve en normal…")
+UI_STRING(L"Auto", L"Auto", L"Auto")
+UI_STRING(L"Mapa aplicado", L"Map assigned", L"Mapa asignado")

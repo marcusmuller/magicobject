@@ -1,14 +1,16 @@
 # MagicObject Desktop
 
-**Prepare 3D models for architectural libraries. Free for Windows x64.** Version **v0.1.8.1-beta**.
+**Optimize and prepare 3D models for architectural libraries and visualization. Free for Windows x64.** Version **v0.1.8.2-beta**.
 
 [Português (Brasil)](README.md) · English · [Downloads](https://github.com/marcusmuller/magicobject/releases) · [Support the project](SUPPORT.md#english)
 
-Open a model, compare the original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use MagicObject to prepare Archicad objects, produce a DXF drawing, or reuse your geometry in another tool.
+Open a model, compare its original and optimized meshes, and refine materials, measurements, and 2D symbols before you export. Use **GSM/LCF** for **Archicad** libraries, **GLB** for **Twinmotion** and other GLB-compatible apps, or **FBX** for the **Enscape** Custom Asset Editor, Twinmotion, Blender, and other tools that support FBX. [Enscape supported formats](https://documentation.chaos.com/space/ENSCAPE/840597529/Custom%2BAsset%2BLibrary)
 
 ![MagicObject editor showing the Twinmotion tab](docs/media/en/twinmotion.png)
 
 Configure PBR channels by material and export GLB with embedded textures or separate maps. [Twinmotion](docs/GUIDE.en.md#twinmotion-and-glb)
+
+> **Experimental Twinmotion tab.** Some models or maps may fail to import as expected. Results can vary with the Twinmotion version. Use **GLB + maps** to export separate PNGs when needed.
 
 ## Features
 
